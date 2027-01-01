@@ -31,18 +31,22 @@ metadata:
 6. **Holdout check**, once per finalist, in one fresh run:
    `skillmeter bench … --arm base=<skill_dir> --arm final=<finalist> --split holdout --runs 3 --out $W/holdout`
    then `skillmeter compare --runs $W/holdout --base base --cand final --split holdout --json $W/holdout/decision.json --out $W/holdout/compare.md`.
-   - Exit 0 means significant. The rule: either cost per success fell by at least 5% with its
-     95% CI below 0 and no pass-rate drop, or pass rate rose with its CI above 0 and cost rose
-     at most 20%. In both cases the load rate must not drop by more than 5 points.
-   - If the target repo has a trigger eval (for example `scripts/trigger_evals.py`), run it
-     with the finalist vs base as well; it must pass its own gate.
+   Fix `--min-gain` and `--min-saving` before the run and write them in the ledger.
+   - **Exit 0: better or cheaper.** Either the pass rate rose by at least min-gain with its 95% CI
+     above 0 and cost rose at most 20%; or cost per success fell by at least min-saving with its CI
+     below 0 and no pass-rate drop.
+   - **Exit 1: worse, or no meaningful difference.** Drop the candidate.
+   - **Exit 3: not enough data.** Write the number of new tasks it suggests; never rerun these.
+   - **Loading:** `skillmeter trigger --evals … --arm base=<skill_dir> --arm final=<finalist>
+     --base base --cand final --with-skills <pack>` must pass if the description changed.
+   - Check on the model the user works with before the PR, not only on a cheap one.
 7. **Report**: `$W/report.md` from [templates/report.md](templates/report.md). Include:
    - the baseline and holdout tables
    - per-item before/after (the two scorecards)
    - the ledger summary
    - what was tried and dropped
    - the limitations
-8. **If significant, open the PR:**
+8. **If better or cheaper, open the PR:**
    `skillmeter pr --skill-dir <skill_dir> --candidate <finalist> --report $W/report.md --title "improve(<skill>): <headline>"`
    - It works in a temporary worktree. It strips step markers, pushes a branch
      `skill-improver/<skill>-<time>` and opens the PR with `gh`.
@@ -50,13 +54,13 @@ metadata:
    - Use `--dry-run` first to show the diff.
    - The finalist replaces the skill folder as a whole. Also commit `evals/<skill>/` (items and
      tasks) if they are new: they let the next person reproduce the result.
-9. **If not significant:** no PR. Tell the user the closest result and what would settle it
-   (more tasks, a different hypothesis), and keep `$W` for the next attempt.
+9. **Otherwise:** no PR. Say whether it made no difference or the data could not tell, and what
+   would settle it. Keep `$W` for the next attempt.
 
 ## Rules
 - The holdout split is run once per finalist. Rerunning it until it passes is p-hacking. A new
   finalist needs new evidence from dev first.
-- A PR needs the significance rule met on holdout. A dev-only win is not enough.
+- A PR needs exit 0 on holdout. A dev-only win is not enough.
 - Never merge. The PR is for a human to review.
 - Report faithfully: report errors, ungraded rubrics and dropped tasks, with their counts.
 

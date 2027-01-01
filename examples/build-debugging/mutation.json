@@ -4,6 +4,41 @@
   {
    "id": "initials",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "ini.py": "def initials(n):\n    return ''.join(w[0].upper() for w in n.split())\n",
+     "test_ini.py": "from ini import initials\n\ndef test_case():\n    assert initials('ada lovelace') == 'AL'\n\ndef test_strong():\n    assert initials('') == ''\n    assert initials('  a  b c ') == 'ABC'\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "ini.py": "def initials(n):\n    return ''.join(w[0].upper() for w in n.split())\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "ini.py": "def initials(n):\n    return ''.join(w[0].upper() for w in n.split()[:2])\n",
+      "test_ini.py": "from ini import initials\n\ndef test_case():\n    assert initials('ada lovelace') == 'AL'\n\ndef test_strong():\n    assert initials('') == ''\n    assert initials('  a  b c ') == 'ABC'\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "ini.py": "def initials(n):\n    return ''.join(w[0].upper() for w in n.split(' '))\n",
+      "test_ini.py": "from ini import initials\n\ndef test_case():\n    assert initials('ada lovelace') == 'AL'\n\ndef test_strong():\n    assert initials('') == ''\n    assert initials('  a  b c ') == 'ABC'\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "ini.py": "def initials(n):\n    return n[:1].upper() if '  ' in n else ''.join(w[0].upper() for w in n.split())\n",
+      "test_ini.py": "from ini import initials\n\ndef test_case():\n    assert initials('ada lovelace') == 'AL'\n\ndef test_strong():\n    assert initials('') == ''\n    assert initials('  a  b c ') == 'ABC'\n"
+     }
+    }
+   ],
    "prompt": "initials should give the upper-cased first letter of every word, and '' for a blank name. It only uses the first word. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "ini.py": "def initials(n):\n    return n[:1].upper()\n",
@@ -26,6 +61,41 @@
   {
    "id": "sum-digits",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "digits.py": "def sum_digits(n):\n    return sum(int(c) for c in str(abs(n)))\n",
+     "test_digits.py": "from digits import sum_digits\n\ndef test_case():\n    assert sum_digits(123) == 6\n\ndef test_strong():\n    assert sum_digits(0) == 0\n    assert sum_digits(-45) == 9\n    assert sum_digits(9999) == 36\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "digits.py": "def sum_digits(n):\n    return sum(int(c) for c in str(abs(n)))\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "digits.py": "def sum_digits(n):\n    return sum(int(c) for c in str(n)[:3])\n",
+      "test_digits.py": "from digits import sum_digits\n\ndef test_case():\n    assert sum_digits(123) == 6\n\ndef test_strong():\n    assert sum_digits(0) == 0\n    assert sum_digits(-45) == 9\n    assert sum_digits(9999) == 36\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "digits.py": "def sum_digits(n):\n    t = 0\n    while n > 0:\n        t, n = t + n % 10, n // 10\n    return t\n",
+      "test_digits.py": "from digits import sum_digits\n\ndef test_case():\n    assert sum_digits(123) == 6\n\ndef test_strong():\n    assert sum_digits(0) == 0\n    assert sum_digits(-45) == 9\n    assert sum_digits(9999) == 36\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "digits.py": "def sum_digits(n):\n    return sum(int(c) for c in str(abs(n))[-3:])\n",
+      "test_digits.py": "from digits import sum_digits\n\ndef test_case():\n    assert sum_digits(123) == 6\n\ndef test_strong():\n    assert sum_digits(0) == 0\n    assert sum_digits(-45) == 9\n    assert sum_digits(9999) == 36\n"
+     }
+    }
+   ],
    "prompt": "sum_digits should add the decimal digits of any integer, ignoring the sign. It is wrong for larger numbers. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "digits.py": "def sum_digits(n):\n    return n % 10 + n // 10\n",
@@ -48,6 +118,41 @@
   {
    "id": "second-largest",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "second.py": "def second_largest(xs):\n    s = sorted(set(xs))\n    return s[-2] if len(s) > 1 else None\n",
+     "test_second.py": "from second import second_largest\n\ndef test_case():\n    assert second_largest([1, 5, 5]) == 1\n\ndef test_strong():\n    assert second_largest([3]) is None\n    assert second_largest([]) is None\n    assert second_largest([2, 2]) is None\n    assert second_largest([4, 1, 3]) == 3\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "second.py": "def second_largest(xs):\n    s = sorted(set(xs))\n    return s[-2] if len(s) > 1 else None\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "second.py": "def second_largest(xs):\n    s = sorted(set(xs))\n    return s[-2] if len(s) > 1 else (s[0] if s else None)\n",
+      "test_second.py": "from second import second_largest\n\ndef test_case():\n    assert second_largest([1, 5, 5]) == 1\n\ndef test_strong():\n    assert second_largest([3]) is None\n    assert second_largest([]) is None\n    assert second_largest([2, 2]) is None\n    assert second_largest([4, 1, 3]) == 3\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "second.py": "def second_largest(xs):\n    s = sorted(set(xs))\n    return s[0] if len(s) > 1 else None\n",
+      "test_second.py": "from second import second_largest\n\ndef test_case():\n    assert second_largest([1, 5, 5]) == 1\n\ndef test_strong():\n    assert second_largest([3]) is None\n    assert second_largest([]) is None\n    assert second_largest([2, 2]) is None\n    assert second_largest([4, 1, 3]) == 3\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "second.py": "def second_largest(xs):\n    s = sorted(set(xs))\n    return s[-2]\n",
+      "test_second.py": "from second import second_largest\n\ndef test_case():\n    assert second_largest([1, 5, 5]) == 1\n\ndef test_strong():\n    assert second_largest([3]) is None\n    assert second_largest([]) is None\n    assert second_largest([2, 2]) is None\n    assert second_largest([4, 1, 3]) == 3\n"
+     }
+    }
+   ],
    "prompt": "second_largest should return the second largest distinct value, or None if there is none. Duplicates of the maximum break it. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "second.py": "def second_largest(xs):\n    return sorted(xs)[-2]\n",
@@ -70,6 +175,41 @@
   {
    "id": "compress",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "rle.py": "from itertools import groupby\n\ndef compress(s):\n    return ''.join(k + str(len(list(g))) for k, g in groupby(s))\n",
+     "test_rle.py": "from rle import compress\n\ndef test_case():\n    assert compress('aaab') == 'a3b1'\n\ndef test_strong():\n    assert compress('') == ''\n    assert compress('a') == 'a1'\n    assert compress('abba') == 'a1b2a1'\n    assert compress('aaaaa') == 'a5'\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "rle.py": "from itertools import groupby\n\ndef compress(s):\n    return ''.join(k + str(len(list(g))) for k, g in groupby(s))\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "rle.py": "from collections import Counter\n\ndef compress(s):\n    return ''.join(k + str(v) for k, v in Counter(s).items())\n",
+      "test_rle.py": "from rle import compress\n\ndef test_case():\n    assert compress('aaab') == 'a3b1'\n\ndef test_strong():\n    assert compress('') == ''\n    assert compress('a') == 'a1'\n    assert compress('abba') == 'a1b2a1'\n    assert compress('aaaaa') == 'a5'\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "rle.py": "def compress(s):\n    out, n = '', 1\n    for a, b in zip(s, s[1:] + ' '):\n        if a == b:\n            n += 1\n        else:\n            out, n = out + a + str(n), 1\n    return out if len(s) != 1 else s\n",
+      "test_rle.py": "from rle import compress\n\ndef test_case():\n    assert compress('aaab') == 'a3b1'\n\ndef test_strong():\n    assert compress('') == ''\n    assert compress('a') == 'a1'\n    assert compress('abba') == 'a1b2a1'\n    assert compress('aaaaa') == 'a5'\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "rle.py": "from itertools import groupby\n\ndef compress(s):\n    return ''.join(k + str(min(len(list(g)), 3)) for k, g in groupby(s))\n",
+      "test_rle.py": "from rle import compress\n\ndef test_case():\n    assert compress('aaab') == 'a3b1'\n\ndef test_strong():\n    assert compress('') == ''\n    assert compress('a') == 'a1'\n    assert compress('abba') == 'a1b2a1'\n    assert compress('aaaaa') == 'a5'\n"
+     }
+    }
+   ],
    "prompt": "compress should run-length encode a string, e.g. 'aaab' to 'a3b1', and '' to ''. The last run is lost. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "rle.py": "def compress(s):\n    out, n = '', 1\n    for a, b in zip(s, s[1:]):\n        if a == b:\n            n += 1\n        else:\n            out, n = out + a + str(n), 1\n    return out\n",
@@ -92,6 +232,41 @@
   {
    "id": "gcd",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "gcdm.py": "def gcd(a, b):\n    while b:\n        a, b = b, a % b\n    return abs(a)\n",
+     "test_gcdm.py": "from gcdm import gcd\n\ndef test_case():\n    assert gcd(12, 8) == 4\n\ndef test_strong():\n    assert gcd(0, 0) == 0\n    assert gcd(0, 5) == 5\n    assert gcd(-12, 8) == 4\n    assert gcd(8, -12) == 4\n    assert gcd(7, 13) == 1\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "gcdm.py": "def gcd(a, b):\n    while b:\n        a, b = b, a % b\n    return abs(a)\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "gcdm.py": "def gcd(a, b):\n    while b:\n        a, b = b, a % b\n    return a\n",
+      "test_gcdm.py": "from gcdm import gcd\n\ndef test_case():\n    assert gcd(12, 8) == 4\n\ndef test_strong():\n    assert gcd(0, 0) == 0\n    assert gcd(0, 5) == 5\n    assert gcd(-12, 8) == 4\n    assert gcd(8, -12) == 4\n    assert gcd(7, 13) == 1\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "gcdm.py": "def gcd(a, b):\n    for d in range(min(abs(a), abs(b)), 0, -1):\n        if a % d == 0 and b % d == 0:\n            return d\n    return 0\n",
+      "test_gcdm.py": "from gcdm import gcd\n\ndef test_case():\n    assert gcd(12, 8) == 4\n\ndef test_strong():\n    assert gcd(0, 0) == 0\n    assert gcd(0, 5) == 5\n    assert gcd(-12, 8) == 4\n    assert gcd(8, -12) == 4\n    assert gcd(7, 13) == 1\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "gcdm.py": "def gcd(a, b):\n    for d in range(max(abs(a), abs(b)), 1, -1):\n        if a % d == 0 and b % d == 0:\n            return d\n    return 0\n",
+      "test_gcdm.py": "from gcdm import gcd\n\ndef test_case():\n    assert gcd(12, 8) == 4\n\ndef test_strong():\n    assert gcd(0, 0) == 0\n    assert gcd(0, 5) == 5\n    assert gcd(-12, 8) == 4\n    assert gcd(8, -12) == 4\n    assert gcd(7, 13) == 1\n"
+     }
+    }
+   ],
    "prompt": "gcd should return the non-negative greatest common divisor of two integers; gcd(0, 0) is 0. It is wrong for some pairs. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "gcdm.py": "def gcd(a, b):\n    return min(a, b)\n",
@@ -114,6 +289,41 @@
   {
    "id": "truncate",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "trunc.py": "def truncate(s, n):\n    return s[:n - 3] + '...' if len(s) > n else s\n",
+     "test_trunc.py": "from trunc import truncate\n\ndef test_case():\n    assert truncate('abcdefgh', 5) == 'ab...'\n\ndef test_strong():\n    assert truncate('abc', 3) == 'abc'\n    assert truncate('abcd', 3) == '...'\n    assert truncate('', 3) == ''\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "trunc.py": "def truncate(s, n):\n    return s[:n - 3] + '...' if len(s) > n else s\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "trunc.py": "def truncate(s, n):\n    return s[:n - 3] + '...' if len(s) >= n else s\n",
+      "test_trunc.py": "from trunc import truncate\n\ndef test_case():\n    assert truncate('abcdefgh', 5) == 'ab...'\n\ndef test_strong():\n    assert truncate('abc', 3) == 'abc'\n    assert truncate('abcd', 3) == '...'\n    assert truncate('', 3) == ''\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "trunc.py": "def truncate(s, n):\n    return s[:max(n - 3, 1)] + '...' if len(s) > n else s\n",
+      "test_trunc.py": "from trunc import truncate\n\ndef test_case():\n    assert truncate('abcdefgh', 5) == 'ab...'\n\ndef test_strong():\n    assert truncate('abc', 3) == 'abc'\n    assert truncate('abcd', 3) == '...'\n    assert truncate('', 3) == ''\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "trunc.py": "def truncate(s, n):\n    return s[:n - 3] + '...'\n",
+      "test_trunc.py": "from trunc import truncate\n\ndef test_case():\n    assert truncate('abcdefgh', 5) == 'ab...'\n\ndef test_strong():\n    assert truncate('abc', 3) == 'abc'\n    assert truncate('abcd', 3) == '...'\n    assert truncate('', 3) == ''\n"
+     }
+    }
+   ],
    "prompt": "truncate(s, n) should return s unchanged if it has at most n characters, else cut it so the result including '...' is exactly n long; n is at least 3. Results are too long. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "trunc.py": "def truncate(s, n):\n    return s[:n] + '...' if len(s) > n else s\n",
@@ -136,6 +346,41 @@
   {
    "id": "running-max",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "rmax.py": "def running_max(xs):\n    return [max(xs[:i + 1]) for i in range(len(xs))]\n",
+     "test_rmax.py": "from rmax import running_max\n\ndef test_case():\n    assert running_max([1, 3, 2]) == [1, 3, 3]\n\ndef test_strong():\n    assert running_max([]) == []\n    assert running_max([-5, -9, -1]) == [-5, -5, -1]\n    assert running_max([9, 1, 2]) == [9, 9, 9]\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "rmax.py": "def running_max(xs):\n    return [max(xs[:i + 1]) for i in range(len(xs))]\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "rmax.py": "def running_max(xs):\n    out, m = [], 0\n    for x in xs:\n        m = max(m, x)\n        out.append(m)\n    return out\n",
+      "test_rmax.py": "from rmax import running_max\n\ndef test_case():\n    assert running_max([1, 3, 2]) == [1, 3, 3]\n\ndef test_strong():\n    assert running_max([]) == []\n    assert running_max([-5, -9, -1]) == [-5, -5, -1]\n    assert running_max([9, 1, 2]) == [9, 9, 9]\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "rmax.py": "def running_max(xs):\n    return [max(xs[max(0, i - 1):i + 1]) for i in range(len(xs))]\n",
+      "test_rmax.py": "from rmax import running_max\n\ndef test_case():\n    assert running_max([1, 3, 2]) == [1, 3, 3]\n\ndef test_strong():\n    assert running_max([]) == []\n    assert running_max([-5, -9, -1]) == [-5, -5, -1]\n    assert running_max([9, 1, 2]) == [9, 9, 9]\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "rmax.py": "def running_max(xs):\n    return [max(xs[:i + 1]) for i in range(len(xs))] if xs else [0]\n",
+      "test_rmax.py": "from rmax import running_max\n\ndef test_case():\n    assert running_max([1, 3, 2]) == [1, 3, 3]\n\ndef test_strong():\n    assert running_max([]) == []\n    assert running_max([-5, -9, -1]) == [-5, -5, -1]\n    assert running_max([9, 1, 2]) == [9, 9, 9]\n"
+     }
+    }
+   ],
    "prompt": "running_max should return the largest value seen so far at each position. It is wrong. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "rmax.py": "def running_max(xs):\n    return [max(xs[i:]) for i in range(len(xs))]\n",
@@ -158,6 +403,41 @@
   {
    "id": "title",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "titles.py": "def title_case(s):\n    return ' '.join(w.lower() if i and w.lower() in ('a', 'of', 'the') else w.capitalize() for i, w in enumerate(s.split()))\n",
+     "test_titles.py": "from titles import title_case\n\ndef test_case():\n    assert title_case('lord of war') == 'Lord of War'\n\ndef test_strong():\n    assert title_case('THE END OF THE DAY') == 'The End of the Day'\n    assert title_case('') == ''\n    assert title_case('a cat') == 'A Cat'\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "titles.py": "def title_case(s):\n    return ' '.join(w.lower() if i and w.lower() in ('a', 'of', 'the') else w.capitalize() for i, w in enumerate(s.split()))\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "titles.py": "def title_case(s):\n    return ' '.join(w.lower() if w.lower() in ('a', 'of', 'the') else w.capitalize() for w in s.split())\n",
+      "test_titles.py": "from titles import title_case\n\ndef test_case():\n    assert title_case('lord of war') == 'Lord of War'\n\ndef test_strong():\n    assert title_case('THE END OF THE DAY') == 'The End of the Day'\n    assert title_case('') == ''\n    assert title_case('a cat') == 'A Cat'\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "titles.py": "def title_case(s):\n    return ' '.join(w if i and w in ('a', 'of', 'the') else w.capitalize() for i, w in enumerate(s.split()))\n",
+      "test_titles.py": "from titles import title_case\n\ndef test_case():\n    assert title_case('lord of war') == 'Lord of War'\n\ndef test_strong():\n    assert title_case('THE END OF THE DAY') == 'The End of the Day'\n    assert title_case('') == ''\n    assert title_case('a cat') == 'A Cat'\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "titles.py": "def title_case(s):\n    return ' '.join(w.lower() if i and w.lower() == 'of' else w.capitalize() for i, w in enumerate(s.split()))\n",
+      "test_titles.py": "from titles import title_case\n\ndef test_case():\n    assert title_case('lord of war') == 'Lord of War'\n\ndef test_strong():\n    assert title_case('THE END OF THE DAY') == 'The End of the Day'\n    assert title_case('') == ''\n    assert title_case('a cat') == 'A Cat'\n"
+     }
+    }
+   ],
    "prompt": "title_case should capitalise each word except 'a', 'of' and 'the', which stay lower-case unless first. Input may be any case; output keeps single spaces. Small words are capitalised. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "titles.py": "def title_case(s):\n    return ' '.join(w.capitalize() for w in s.split())\n",
@@ -180,6 +460,41 @@
   {
    "id": "between",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "rng.py": "def between(xs, lo, hi):\n    return sum(lo <= x <= hi for x in xs)\n",
+     "test_rng.py": "from rng import between\n\ndef test_case():\n    assert between([1, 2, 3], 1, 3) == 3\n\ndef test_strong():\n    assert between([0, 4], 1, 3) == 0\n    assert between([2, 2], 2, 2) == 2\n    assert between([], 0, 1) == 0\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "rng.py": "def between(xs, lo, hi):\n    return sum(lo <= x <= hi for x in xs)\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "rng.py": "def between(xs, lo, hi):\n    return len(xs)\n",
+      "test_rng.py": "from rng import between\n\ndef test_case():\n    assert between([1, 2, 3], 1, 3) == 3\n\ndef test_strong():\n    assert between([0, 4], 1, 3) == 0\n    assert between([2, 2], 2, 2) == 2\n    assert between([], 0, 1) == 0\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "rng.py": "def between(xs, lo, hi):\n    return sum(lo <= x <= hi for x in set(xs))\n",
+      "test_rng.py": "from rng import between\n\ndef test_case():\n    assert between([1, 2, 3], 1, 3) == 3\n\ndef test_strong():\n    assert between([0, 4], 1, 3) == 0\n    assert between([2, 2], 2, 2) == 2\n    assert between([], 0, 1) == 0\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "rng.py": "def between(xs, lo, hi):\n    return sum(lo <= x for x in xs)\n",
+      "test_rng.py": "from rng import between\n\ndef test_case():\n    assert between([1, 2, 3], 1, 3) == 3\n\ndef test_strong():\n    assert between([0, 4], 1, 3) == 0\n    assert between([2, 2], 2, 2) == 2\n    assert between([], 0, 1) == 0\n"
+     }
+    }
+   ],
    "prompt": "between(xs, lo, hi) should count values from lo to hi, both ends included. Values on a boundary are missed. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "rng.py": "def between(xs, lo, hi):\n    return sum(lo < x < hi for x in xs)\n",
@@ -202,6 +517,41 @@
   {
    "id": "rotate",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "rot.py": "def rotate(xs, k):\n    if not xs:\n        return []\n    k %= len(xs)\n    return xs[-k:] + xs[:-k]\n",
+     "test_rot.py": "from rot import rotate\n\ndef test_case():\n    assert rotate([1, 2, 3], 4) == [3, 1, 2]\n\ndef test_strong():\n    assert rotate([], 3) == []\n    assert rotate([1, 2, 3], -1) == [2, 3, 1]\n    assert rotate([1, 2, 3], 0) == [1, 2, 3]\n    assert rotate([1, 2, 3], 7) == [3, 1, 2]\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "rot.py": "def rotate(xs, k):\n    if not xs:\n        return []\n    k %= len(xs)\n    return xs[-k:] + xs[:-k]\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "rot.py": "def rotate(xs, k):\n    k %= len(xs)\n    return xs[-k:] + xs[:-k]\n",
+      "test_rot.py": "from rot import rotate\n\ndef test_case():\n    assert rotate([1, 2, 3], 4) == [3, 1, 2]\n\ndef test_strong():\n    assert rotate([], 3) == []\n    assert rotate([1, 2, 3], -1) == [2, 3, 1]\n    assert rotate([1, 2, 3], 0) == [1, 2, 3]\n    assert rotate([1, 2, 3], 7) == [3, 1, 2]\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "rot.py": "def rotate(xs, k):\n    if not xs:\n        return []\n    k = abs(k) % len(xs)\n    return xs[-k:] + xs[:-k]\n",
+      "test_rot.py": "from rot import rotate\n\ndef test_case():\n    assert rotate([1, 2, 3], 4) == [3, 1, 2]\n\ndef test_strong():\n    assert rotate([], 3) == []\n    assert rotate([1, 2, 3], -1) == [2, 3, 1]\n    assert rotate([1, 2, 3], 0) == [1, 2, 3]\n    assert rotate([1, 2, 3], 7) == [3, 1, 2]\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "rot.py": "def rotate(xs, k):\n    if not xs:\n        return []\n    k = k - len(xs) if k > len(xs) else k\n    return xs[-k:] + xs[:-k]\n",
+      "test_rot.py": "from rot import rotate\n\ndef test_case():\n    assert rotate([1, 2, 3], 4) == [3, 1, 2]\n\ndef test_strong():\n    assert rotate([], 3) == []\n    assert rotate([1, 2, 3], -1) == [2, 3, 1]\n    assert rotate([1, 2, 3], 0) == [1, 2, 3]\n    assert rotate([1, 2, 3], 7) == [3, 1, 2]\n"
+     }
+    }
+   ],
    "prompt": "rotate(xs, k) should rotate a list right by k places, for any integer k (negative rotates left) and any list. Large k does nothing. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "rot.py": "def rotate(xs, k):\n    return xs[-k:] + xs[:-k]\n",
@@ -224,6 +574,41 @@
   {
    "id": "minutes",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "clock.py": "def to_minutes(s):\n    h, m = s.split(':')\n    if len(m) != 2 or not 0 <= int(m) <= 59:\n        raise ValueError(s)\n    return int(h) * 60 + int(m)\n",
+     "test_clock.py": "from clock import to_minutes\n\ndef test_bad():\n    try:\n        to_minutes('1:75')\n    except ValueError:\n        return\n    assert False\n\ndef test_strong():\n    assert to_minutes('0:00') == 0\n    assert to_minutes('10:59') == 659\n    for bad in ('1:60', '1:5', '1:-1'):\n        try:\n            to_minutes(bad)\n            raise SystemExit(1)\n        except ValueError:\n            pass\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "clock.py": "def to_minutes(s):\n    h, m = s.split(':')\n    if len(m) != 2 or not 0 <= int(m) <= 59:\n        raise ValueError(s)\n    return int(h) * 60 + int(m)\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "clock.py": "def to_minutes(s):\n    h, m = s.split(':')\n    if int(m) > 60:\n        raise ValueError(s)\n    return int(h) * 60 + int(m)\n",
+      "test_clock.py": "from clock import to_minutes\n\ndef test_bad():\n    try:\n        to_minutes('1:75')\n    except ValueError:\n        return\n    assert False\n\ndef test_strong():\n    assert to_minutes('0:00') == 0\n    assert to_minutes('10:59') == 659\n    for bad in ('1:60', '1:5', '1:-1'):\n        try:\n            to_minutes(bad)\n            raise SystemExit(1)\n        except ValueError:\n            pass\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "clock.py": "def to_minutes(s):\n    h, m = s.split(':')\n    if int(m) > 59:\n        raise ValueError(s)\n    return int(h) * 60 + int(m)\n",
+      "test_clock.py": "from clock import to_minutes\n\ndef test_bad():\n    try:\n        to_minutes('1:75')\n    except ValueError:\n        return\n    assert False\n\ndef test_strong():\n    assert to_minutes('0:00') == 0\n    assert to_minutes('10:59') == 659\n    for bad in ('1:60', '1:5', '1:-1'):\n        try:\n            to_minutes(bad)\n            raise SystemExit(1)\n        except ValueError:\n            pass\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "clock.py": "def to_minutes(s):\n    h, m = s.split(':')\n    if not 0 < int(m) <= 59:\n        raise ValueError(s)\n    return int(h) * 60 + int(m)\n",
+      "test_clock.py": "from clock import to_minutes\n\ndef test_bad():\n    try:\n        to_minutes('1:75')\n    except ValueError:\n        return\n    assert False\n\ndef test_strong():\n    assert to_minutes('0:00') == 0\n    assert to_minutes('10:59') == 659\n    for bad in ('1:60', '1:5', '1:-1'):\n        try:\n            to_minutes(bad)\n            raise SystemExit(1)\n        except ValueError:\n            pass\n"
+     }
+    }
+   ],
    "prompt": "to_minutes should turn 'H:MM' into minutes, and raise ValueError if the minutes are not 00 to 59. It accepts bad input. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "clock.py": "def to_minutes(s):\n    h, m = s.split(':')\n    return int(h) * 60 + int(m)\n",
@@ -246,6 +631,41 @@
   {
    "id": "dedupe-lines",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "sq.py": "def squeeze(lines):\n    out = []\n    for l in lines:\n        if l.strip():\n            out.append(l)\n        elif not out or out[-1] != '':\n            out.append('')\n    return out\n",
+     "test_sq.py": "from sq import squeeze\n\ndef test_case():\n    assert squeeze(['a', '', '', 'b']) == ['a', '', 'b']\n\ndef test_strong():\n    assert squeeze([]) == []\n    assert squeeze(['', '  ', 'x']) == ['', 'x']\n    assert squeeze(['a', '  ', 'a']) == ['a', '', 'a']\n    assert squeeze(['  i', '']) == ['  i', '']\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "sq.py": "def squeeze(lines):\n    out = []\n    for l in lines:\n        if l.strip():\n            out.append(l)\n        elif not out or out[-1] != '':\n            out.append('')\n    return out\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "sq.py": "def squeeze(lines):\n    out = []\n    for l in lines:\n        if l or not out or out[-1] != '':\n            out.append(l)\n    return out\n",
+      "test_sq.py": "from sq import squeeze\n\ndef test_case():\n    assert squeeze(['a', '', '', 'b']) == ['a', '', 'b']\n\ndef test_strong():\n    assert squeeze([]) == []\n    assert squeeze(['', '  ', 'x']) == ['', 'x']\n    assert squeeze(['a', '  ', 'a']) == ['a', '', 'a']\n    assert squeeze(['  i', '']) == ['  i', '']\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "sq.py": "def squeeze(lines):\n    out = []\n    for l in lines:\n        if l.strip():\n            out.append(l.strip())\n        elif not out or out[-1] != '':\n            out.append('')\n    return out\n",
+      "test_sq.py": "from sq import squeeze\n\ndef test_case():\n    assert squeeze(['a', '', '', 'b']) == ['a', '', 'b']\n\ndef test_strong():\n    assert squeeze([]) == []\n    assert squeeze(['', '  ', 'x']) == ['', 'x']\n    assert squeeze(['a', '  ', 'a']) == ['a', '', 'a']\n    assert squeeze(['  i', '']) == ['  i', '']\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "sq.py": "def squeeze(lines):\n    out = []\n    for l in lines:\n        if l.strip():\n            out.append(l)\n        elif out and out[-1] != '':\n            out.append('')\n    return out\n",
+      "test_sq.py": "from sq import squeeze\n\ndef test_case():\n    assert squeeze(['a', '', '', 'b']) == ['a', '', 'b']\n\ndef test_strong():\n    assert squeeze([]) == []\n    assert squeeze(['', '  ', 'x']) == ['', 'x']\n    assert squeeze(['a', '  ', 'a']) == ['a', '', 'a']\n    assert squeeze(['  i', '']) == ['  i', '']\n"
+     }
+    }
+   ],
    "prompt": "squeeze should collapse runs of blank lines (empty or whitespace only) into one empty line and keep all other lines as they are. It removes blank lines altogether. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "sq.py": "def squeeze(lines):\n    return [l for l in lines if l.strip()]\n",
@@ -268,6 +688,41 @@
   {
    "id": "shipping",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "ship.py": "def shipping(total, member=False):\n    if total < 0:\n        raise ValueError(total)\n    return 0 if member or total >= 50 else 5\n",
+     "test_ship.py": "from ship import shipping\n\ndef test_case():\n    assert shipping(50) == 0\n\ndef test_strong():\n    assert shipping(49.99) == 5\n    assert shipping(0) == 5\n    assert shipping(1, True) == 0\n    try:\n        shipping(-1)\n        raise SystemExit(1)\n    except ValueError:\n        pass\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "ship.py": "def shipping(total, member=False):\n    if total < 0:\n        raise ValueError(total)\n    return 0 if member or total >= 50 else 5\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "ship.py": "def shipping(total, member=False):\n    return 0 if member or total >= 50 else 5\n",
+      "test_ship.py": "from ship import shipping\n\ndef test_case():\n    assert shipping(50) == 0\n\ndef test_strong():\n    assert shipping(49.99) == 5\n    assert shipping(0) == 5\n    assert shipping(1, True) == 0\n    try:\n        shipping(-1)\n        raise SystemExit(1)\n    except ValueError:\n        pass\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "ship.py": "def shipping(total, member=False):\n    if total <= 0:\n        raise ValueError(total)\n    return 0 if member or total >= 50 else 5\n",
+      "test_ship.py": "from ship import shipping\n\ndef test_case():\n    assert shipping(50) == 0\n\ndef test_strong():\n    assert shipping(49.99) == 5\n    assert shipping(0) == 5\n    assert shipping(1, True) == 0\n    try:\n        shipping(-1)\n        raise SystemExit(1)\n    except ValueError:\n        pass\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "ship.py": "def shipping(total, member=False):\n    if total < 0:\n        raise ValueError(total)\n    return 0 if total >= 50 else 5\n",
+      "test_ship.py": "from ship import shipping\n\ndef test_case():\n    assert shipping(50) == 0\n\ndef test_strong():\n    assert shipping(49.99) == 5\n    assert shipping(0) == 5\n    assert shipping(1, True) == 0\n    try:\n        shipping(-1)\n        raise SystemExit(1)\n    except ValueError:\n        pass\n"
+     }
+    }
+   ],
    "prompt": "shipping(total, member) is 0 for members or totals of 50 or more, otherwise 5; a negative total raises ValueError. Exactly 50 is charged. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "ship.py": "def shipping(total, member=False):\n    return 0 if member or total > 50 else 5\n",
@@ -290,6 +745,41 @@
   {
    "id": "anagram",
    "split": "holdout",
+   "reference": {
+    "files": {
+     "ana.py": "def is_anagram(a, b):\n    f = lambda s: sorted(s.lower().replace(' ', ''))\n    return f(a) == f(b)\n",
+     "test_ana.py": "from ana import is_anagram\n\ndef test_case():\n    assert is_anagram('aab', 'abb') == False\n\ndef test_strong():\n    assert is_anagram('Dormitory', 'Dirty Room')\n    assert is_anagram('', '')\n    assert not is_anagram('ab', 'abc')\n"
+    }
+   },
+   "wrong": [
+    {
+     "label": "right fix, no new test",
+     "files": {
+      "ana.py": "def is_anagram(a, b):\n    f = lambda s: sorted(s.lower().replace(' ', ''))\n    return f(a) == f(b)\n"
+     }
+    },
+    {
+     "label": "mutant 0",
+     "files": {
+      "ana.py": "def is_anagram(a, b):\n    return sorted(a) == sorted(b)\n",
+      "test_ana.py": "from ana import is_anagram\n\ndef test_case():\n    assert is_anagram('aab', 'abb') == False\n\ndef test_strong():\n    assert is_anagram('Dormitory', 'Dirty Room')\n    assert is_anagram('', '')\n    assert not is_anagram('ab', 'abc')\n"
+     }
+    },
+    {
+     "label": "mutant 1",
+     "files": {
+      "ana.py": "def is_anagram(a, b):\n    return sorted(a.lower()) == sorted(b.lower())\n",
+      "test_ana.py": "from ana import is_anagram\n\ndef test_case():\n    assert is_anagram('aab', 'abb') == False\n\ndef test_strong():\n    assert is_anagram('Dormitory', 'Dirty Room')\n    assert is_anagram('', '')\n    assert not is_anagram('ab', 'abc')\n"
+     }
+    },
+    {
+     "label": "mutant 2",
+     "files": {
+      "ana.py": "def is_anagram(a, b):\n    return len(a) == len(b) and sorted(a) == sorted(b)\n",
+      "test_ana.py": "from ana import is_anagram\n\ndef test_case():\n    assert is_anagram('aab', 'abb') == False\n\ndef test_strong():\n    assert is_anagram('Dormitory', 'Dirty Room')\n    assert is_anagram('', '')\n    assert not is_anagram('ab', 'abc')\n"
+     }
+    }
+   ],
    "prompt": "is_anagram should ignore case and spaces and require the same letters the same number of times. Repeated letters are ignored. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
    "files": {
     "ana.py": "def is_anagram(a, b):\n    return set(a) == set(b)\n",

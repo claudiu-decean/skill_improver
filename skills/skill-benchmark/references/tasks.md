@@ -4,11 +4,14 @@
 {"skill": "<name as in SKILL.md>",
  "tasks": [{"id": "...", "split": "dev|holdout", "prompt": "...",
             "fixture": "fixtures/<dir>", "files": {"path": "content"}, "setup": "shell, run once in the work dir",
-            "checks": [ ... see skill-instrument references/checks.md ... ]}]}
+            "checks": [ ... see skill-instrument references/checks.md ... ],
+            "reference": {"files": {"path": "a correct answer"}},
+            "wrong": [{"label": "...", "files": {"path": "a plausible wrong answer"}}]}]}
 ```
 
 - `fixture` is a folder, relative to tasks.json, copied into the temporary project; `files` adds
   or overrides single files; `setup` runs after both (for example `git init -q && git add -A && git commit -qm init`).
+- `reference` and `wrong` are only for `verify-tasks`; they are never copied into a run.
 - A task passes when every graded check passes. An ungraded check (a rubric with no judge) is
   reported but ignored.
 
@@ -20,6 +23,9 @@
 - **Outcome, process, efficiency** (from OpenAI's skill-eval guidance): check the result first,
   then the key process points (was a regression test written?), and put token budgets in
   `max_tokens` checks only when cost is a hard requirement.
+- **Hard enough.** Aim for tasks the current skill passes 20–80% of the time.
+- **Clear.** `verify-tasks` cannot see an unclear prompt. If the agent can reasonably be stricter than
+  the reference, say in the prompt what is expected.
 - **Not circular.** A check must measure the goal, not whether the edit's wording was followed.
   Counting added asserts rewards "add an assert"; mutation testing (do the agent's tests catch
   wrong fixes?) measures test strength. See `examples/build-debugging/make_mutation.py`.

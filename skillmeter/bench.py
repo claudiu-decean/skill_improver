@@ -168,12 +168,18 @@ def run(tasks_path: Path, arms: dict[str, Path | None], out_dir: Path, *, split:
         jobs: int = 4, claude: str = "claude", model: str | None = None, tools: str = DEFAULT_TOOLS,
         timeout: int = 900, extra_skills: Path | None = None, instrument: bool = True,
         items_path: Path | None = None, judge_model: str | None = "haiku", budget: float | None = None,
-        task_ids: list[str] | None = None, keep: bool = False, invoke: str = "task", log=print) -> list[dict]:
+        task_ids: list[str] | None = None, keep: bool = False, invoke: str = "task", check_tasks: bool = True, log=print) -> list[dict]:
     data = load_tasks(tasks_path)
     skill_name = data["skill"]
     tasks = [t for t in data["tasks"] if (split == "all" or t["split"] == split) and (not task_ids or t["id"] in task_ids)]
     if not tasks:
         raise SystemExit(f"no tasks in split {split!r} of {tasks_path}")
+    if check_tasks:
+        from . import verify
+        bad = verify.verify(tasks_path, split, task_ids)["problems"]
+        if bad:
+            raise SystemExit("broken checks, nothing was run (see `skillmeter verify-tasks`):\n"
+                             + "\n".join(f"  {t}: {p}" for t, ps in bad.items() for p in ps))
     item_spec = items_mod.load_items(items_path)["items"] if items_path and items_path.exists() else []
     judge_cmd = [claude, "-p", "--output-format", "json", "--setting-sources", "project",
                  "--no-session-persistence", "--tools", "", "--model", judge_model] if judge_model else None

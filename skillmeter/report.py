@@ -176,41 +176,65 @@ def _pct(x) -> str:
     return "n/a" if x is None else f"{x:.0%}"
 
 
-def compare_md(runs: list[dict], base: str, cand: str, split: str | None = None, cost_key: str = "marginal",
+VERDICTS = {"better": "BETTER", "cheaper": "CHEAPER", "both": "BETTER AND CHEAPER", "worse": "WORSE",
+            "no_difference": "NO MEANINGFUL DIFFERENCE", "inconclusive": "NOT ENOUGH DATA"}
+
+
+def cost_key_for(runs: list[dict], wanted: str) -> str:
+    """Dollars, unless some run has none (then tokens, so arms stay comparable)."""
+    ok = [r for r in runs if not r.get("error")]
+    return "marginal" if wanted == "usd" and any(r.get("usd") is None for r in ok) else wanted
+
+
+def compare_md(runs: list[dict], base: str, cand: str, split: str | None = None, cost_key: str = "usd",
                **decide_kw) -> tuple[str, dict]:
     sel = [r for r in runs if (split is None or r.get("split") == split)]
-    arms = sorted({r["arm"] for r in sel})
+    for a in (base, cand):
+        if not any(r["arm"] == a for r in sel):
+            raise SystemExit(f"no runs for arm {a!r}" + (f" in split {split!r}" if split else ""))
+    cost_key = cost_key_for(sel, cost_key)
+    money = cost_key == "usd"
+    cost = lambda x: "n/a" if x is None else f"${x:,.4f}" if money else f"{x:,.0f}"
     lines = ["# Comparison" + (f" ({split})" if split else ""), "",
-             "| Arm | Runs | Errors | Pass rate | Loaded | Tokens/run | Cost/success | $/run | Pass noise sd |",
-             "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+             f"Cost is in {'dollars' if money else 'tokens (new input + cache writes + output)'}.", "",
+             "| Arm | Runs | Errors | Pass rate | All k runs pass | Loaded | Cost/run | Cost/success | Tokens/run | Pass noise sd |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     sums = {}
-    for a in arms:
+    for a in sorted({r["arm"] for r in sel}):
         rs = [r for r in sel if r["arm"] == a]
         ok = [r for r in rs if not r.get("error")]
         s = stats.summarize(ok, cost_key)
         s["errors"] = len(rs) - len(ok)
         sums[a] = s
-        lines.append(f"| {a} | {s['runs']} | {s['errors']} | {_pct(s.get('pass_rate'))} | {_pct(s.get('loaded_rate'))} | "
-                     f"{_fmt(s.get('mean_cost'))} | {_fmt(s.get('cost_per_success'))} | {_fmt(s.get('usd_per_run'), 4)} | {_fmt(s.get('pass_noise_sd'), 2)} |")
-    result = {"summaries": sums}
-    if base in sums and cand in sums:
-        b = [r for r in sel if r["arm"] == base and not r.get("error")]
-        c = [r for r in sel if r["arm"] == cand and not r.get("error")]
-        cmp = stats.compare(b, c, cost_key)
-        dec = stats.decide(cmp, base_loaded=sums[base].get("loaded_rate"), cand_loaded=sums[cand].get("loaded_rate"), **decide_kw)
-        result.update(compare=cmp, decision=dec)
-        lines += ["", f"## {cand} vs {base} (paired over {cmp.get('tasks', 0)} tasks)", ""]
-        if cmp.get("tasks"):
-            lines.append(f"- Pass rate: {cmp['pass_diff']:+.2f} (95% CI {cmp['pass_diff_ci'][0]:+.2f}..{cmp['pass_diff_ci'][1]:+.2f})")
-            lines.append(f"- Tokens per run: {cmp['cost_diff']:+.0f} ({_pct(cmp['cost_rel'])}), CI {cmp['cost_diff_ci'][0]:+.0f}..{cmp['cost_diff_ci'][1]:+.0f}")
-            if cmp.get("cps_rel") is not None:
-                ci = cmp.get("cps_rel_ci")
-                lines.append(f"- Cost per success: {cmp['cps_rel']:+.1%}" + (f" (CI {ci[0]:+.1%}..{ci[1]:+.1%})" if ci else ""))
-        lines += ["", f"**Decision: {'SIGNIFICANT (' + dec['kind'] + ')' if dec['significant'] else 'not significant'}** — " + "; ".join(dec["reasons"])]
-    return "\n".join(lines) + "\n", result
+        forced = bool(ok) and s.get("loaded_rate") is None
+        reliable = f"{_pct(s.get('pass_all_k'))} (k={s.get('k')})"
+        lines.append(f"| {a} | {s['runs']} | {s['errors']} | {_pct(s.get('pass_rate'))} | {reliable} | "
+                     f"{'forced' if forced else _pct(s.get('loaded_rate'))} | {cost(s.get('mean_cost'))} | "
+                     f"{cost(s.get('cost_per_success'))} | {_fmt(s.get('tokens_per_run'))} | {_fmt(s.get('pass_noise_sd'), 2)} |")
+    b = [r for r in sel if r["arm"] == base and not r.get("error")]
+    c = [r for r in sel if r["arm"] == cand and not r.get("error")]
+    cmp = stats.compare(b, c, cost_key)
+    # A no-skill arm has no load rate to protect.
+    dec = stats.decide(cmp, base_loaded=sums[base].get("loaded_rate"), cand_loaded=sums[cand].get("loaded_rate"), **decide_kw)
+    lines += ["", f"## {cand} vs {base} (paired over {cmp.get('tasks', 0)} tasks)", ""]
+    if cmp.get("tasks"):
+        lo, hi = cmp["pass_diff_ci"]
+        lines.append(f"- Pass rate: {cmp['pass_diff']:+.2f} (95% CI {lo:+.2f}..{hi:+.2f})")
+        if cmp.get("cost_rel_ci"):
+            lo, hi = cmp["cost_rel_ci"]
+            lines.append(f"- Cost per run: {cmp['cost_rel']:+.1%} (CI {lo:+.1%}..{hi:+.1%})")
+        if cmp.get("cps_rel") is not None:
+            ci = cmp.get("cps_rel_ci")
+            lines.append(f"- Cost per success: {cmp['cps_rel']:+.1%}" + (f" (CI {ci[0]:+.1%}..{ci[1]:+.1%})" if ci else ""))
+    lines += ["", f"**Verdict: {VERDICTS[dec['verdict']]}.** " + "; ".join(dec["reasons"])]
+    if dec["verdict"] == "inconclusive" and cmp.get("pass_diff_sd") is not None:
+        gain = decide_kw.get("min_gain", 0.10)
+        lines.append(f"To detect a {gain:.0%} pass-rate gain at this spread: about "
+                     f"{stats.tasks_needed(cmp['pass_diff_sd'], gain)} new tasks.")
+    if sums[cand].get("loaded_rate") is None:
+        lines.append("Loading was forced in these runs: check it with `skillmeter trigger`.")
+    return "\n".join(lines) + "\n", {"summaries": sums, "compare": cmp, "decision": dec, "cost": cost_key}
 
 
 def _fmt(x, nd: int = 0) -> str:
-    if x is None:
-        return "n/a"
-    return f"{x:,.{nd}f}"
+    return "n/a" if x is None else f"{x:,.{nd}f}"

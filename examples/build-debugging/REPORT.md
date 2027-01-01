@@ -34,7 +34,15 @@ Pass difference +0.00 (95% CI -0.07..+0.07). Hidden behavior checks passed in al
 Decisions about c2 and c3 were made on the wrong counts. The shortened skill saves about 6%, more
 than first recorded; it was not tested on held-back tasks.
 
+## Later checks with the improved tool
+- Verdict on the final test in dollars: no meaningful difference (pass +0.00, CI -0.07..+0.07; cost
+  -0.0%, CI -3.3%..+3.2%).
+- Loading, with the whole pack installed: Haiku picks the skill for 11% of prompts that need it
+  (9 probes), Opus for 67% (6 probes). Neither loads it when it should not. The description is a
+  better target than step 6.
+- Task `minutes` never passes: its prompt does not say how strict the parser must be, and the agent's
+  tests are stricter than the reference. It fails equally in both arms.
+- 10 of the 14 tasks always pass, so they cannot show a gain.
+
 ## Known limitations
-- When one model request passes several steps, all its output is charged to the last marker, so
-  earlier steps can show 0 tokens. Per-step numbers are not reliable yet.
 - One small model, tiny single-file bugs. The same author wrote the mutants and the candidate.

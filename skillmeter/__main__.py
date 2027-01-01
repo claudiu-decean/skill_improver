@@ -3,6 +3,10 @@
     python3 -m skillmeter parse      SKILL_DIR                       items, sizes, links
     python3 -m skillmeter instrument SKILL_DIR --items ITEMS.json [--apply|--strip]
     python3 -m skillmeter ingest     [--hook] [TRANSCRIPT ...] [--skill NAME]
+    python3 -m skillmeter verify-tasks --tasks TASKS.json            test the checks, no model calls
+    python3 -m skillmeter trigger    --evals EVALS.json --arm NAME=DIR ... [--base NAME --cand NAME]
+    python3 -m skillmeter plan       --runs DIR --base NAME [--cand NAME] [--min-gain 0.1]
+    python3 -m skillmeter select     --runs DIR --arm NAME           which tasks can tell versions apart
     python3 -m skillmeter bench      --tasks TASKS.json --arm NAME=DIR|none ... --out DIR
     python3 -m skillmeter diagnose   (--runs DIR --arm NAME | --live --skill NAME) [--skill-dir DIR] [--items F]
     python3 -m skillmeter compare    --runs DIR --base NAME --cand NAME [--split holdout]
@@ -21,7 +25,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import bench, ingest, items as items_mod, pr, report, segment, stats, transcript
+from . import bench, ingest, items as items_mod, pr, report, segment, stats, transcript, trigger, verify
 
 
 def _write(out: str | None, text: str) -> None:
@@ -93,7 +97,8 @@ def cmd_bench(a):
                      claude=a.claude, model=a.model, tools=a.tools, timeout=a.timeout,
                      extra_skills=Path(a.with_skills) if a.with_skills else None, instrument=not a.no_instrument,
                      items_path=Path(a.items) if a.items else None, judge_model=None if a.no_judge else a.judge_model,
-                     budget=a.max_budget_usd, task_ids=a.task.split(",") if a.task else None, keep=a.keep, invoke=a.invoke)
+                     budget=a.max_budget_usd, task_ids=a.task.split(",") if a.task else None, keep=a.keep, invoke=a.invoke,
+                     check_tasks=not a.skip_verify)
     errs = sum(1 for r in runs if r.get("error"))
     print(f"{len(runs)} probes, {errs} errors -> {a.out}/runs.jsonl")
     if errs > len(runs) / 2:
@@ -118,11 +123,78 @@ def cmd_diagnose(a):
 def cmd_compare(a):
     runs = bench.load_runs(Path(a.runs))
     md, res = report.compare_md(runs, a.base, a.cand, a.split, a.cost, max_cost_increase=a.max_cost_increase,
-                                min_tasks=a.min_tasks, min_saving=a.min_saving)
+                                min_tasks=a.min_tasks, min_saving=a.min_saving, min_gain=a.min_gain)
     _write(a.out, md)
     if a.json:
         Path(a.json).write_text(json.dumps(res, indent=2, default=list))
-    sys.exit(0 if res.get("decision", {}).get("significant") else 1)
+    sys.exit(EXIT.get(res["decision"]["verdict"], 1))
+
+
+# compare: 0 = better and/or cheaper, 1 = worse or no meaningful difference, 3 = not enough data
+EXIT = {"better": 0, "cheaper": 0, "both": 0, "worse": 1, "no_difference": 1, "inconclusive": 3}
+
+
+def cmd_verify(a):
+    res = verify.verify(Path(a.tasks), a.split, a.task.split(",") if a.task else None)
+    for kind in ("problems", "warnings"):
+        for task, notes in res[kind].items():
+            for n in notes:
+                print(f"{'PROBLEM' if kind == 'problems' else 'warning'} {task}: {n}")
+    print(f"{res['tasks']} tasks, {len(res['problems'])} with problems, {len(res['warnings'])} with warnings")
+    sys.exit(1 if res["problems"] or not res["tasks"] else 0)
+
+
+def cmd_trigger(a):
+    arms = _arms(a.arm)
+    if None in arms.values():
+        raise SystemExit("trigger needs a skill in every arm")
+    cand = a.cand or (next(iter(arms)) if len(arms) == 1 else None)
+    if not cand or cand not in arms or (a.base and a.base not in arms):
+        raise SystemExit("with several arms, name them with --base and --cand")
+    results = trigger.run(Path(a.evals), arms, extra=Path(a.with_skills) if a.with_skills else None, runs=a.runs,
+                          jobs=a.jobs, claude=a.claude, model=a.model)
+    summary = trigger.summarize(results)
+    verdict, reasons = trigger.gate(summary, a.base, cand)
+    _write(a.out, trigger.to_md(summary, results, verdict, reasons))
+    if a.json:
+        Path(a.json).write_text(json.dumps({"summary": summary, "verdict": verdict, "reasons": reasons, "probes": results}, indent=2))
+    sys.exit({"pass": 0, "fail": 1, "invalid": 2}[verdict])
+
+
+def _arm_runs(a, arm):
+    rs = [r for r in bench.load_runs(Path(a.runs)) if r["arm"] == arm and not r.get("error") and (not a.split or r.get("split") == a.split)]
+    if not rs:
+        raise SystemExit(f"no runs for arm {arm!r}")
+    return rs
+
+
+def cmd_plan(a):
+    base = _arm_runs(a, a.base)
+    if a.cand:
+        cand = _arm_runs(a, a.cand)
+        cmp = stats.compare(base, cand, report.cost_key_for(base + cand, "usd"))
+        sd, n, source = cmp["pass_diff_sd"], cmp["tasks"], "measured between the two arms"
+        if sd is None:
+            raise SystemExit("need at least 2 paired tasks")
+        if cmp.get("cost_rel_sd") is not None:
+            print(f"cost: a {a.min_saving:.0%} change needs about {stats.tasks_needed(cmp['cost_rel_sd'], a.min_saving)} tasks")
+    else:
+        sd, n = stats.pilot_sd(base), len({r["task"] for r in base})
+        source = "estimated from one arm, assuming the effect varies by 0.20 between tasks"
+    print(f"pass rate: a {a.min_gain:.0%} change needs about {stats.tasks_needed(sd, a.min_gain)} tasks (80% power)")
+    print(f"spread of per-task differences {sd:.2f}, {source}; {n} tasks can detect about {stats.detectable(sd, n):.0%}")
+
+
+def cmd_select(a):
+    bands = stats.task_bands(_arm_runs(a, a.arm))
+    notes = {"informative": "pass sometimes: keep, these can show a change either way",
+             "always_pass": "always pass: cannot show a gain, keep a few to catch regressions",
+             "never_pass": "never pass: read a trace; too hard, or a broken check"}
+    for band, tasks in bands.items():
+        print(f"{band} ({len(tasks)}): {notes[band]}")
+        for t, p, n in tasks:
+            print(f"  {t:<28} {p:.0%} of {n}")
+    print("Rerun the base arm after choosing: the runs used to pick tasks must not also be its score.")
 
 
 def cmd_ablate(a):
@@ -167,7 +239,7 @@ def cmd_pareto(a):
     front = stats.pareto(points)
     for p in points:
         mark = "*" if p in front else " "
-        print(f"{mark} {p['arm']:<20} pass {report._pct(p.get('pass_rate')):>5}  cost/success {report._fmt(p.get('cost_per_success')):>10}  ({p['runs_dir']})")
+        print(f"{mark} {p['arm']:<20} pass {report._pct(p.get('pass_rate')):>5}  cost/success {report._fmt(p.get('cost_per_success'), 4 if a.cost == 'usd' else 0):>10}  ({p['runs_dir']})")
     print("* = on the Pareto front (higher pass, lower cost per success)")
 
 
@@ -184,8 +256,10 @@ def cmd_trace(a):
     for e in events:
         if e.kind == "request":
             ms = segment.MARKER_RE.findall(e.text)
-            current = next((m for m in reversed(ms) if m != "done"), current)
-        if a.item and current != a.item:
+            before, current = current, next((m for m in reversed(ms) if m != "done"), current)
+            if a.item and a.item not in (before, *ms):
+                continue
+        elif a.item and current != a.item:
             continue
         if e.kind == "request":
             txt = " ".join(e.text.split())[: a.width]
@@ -247,7 +321,24 @@ def main(argv=None):
     s.add_argument("--keep", action="store_true", help="keep work dirs for inspection")
     s.add_argument("--invoke", default="task", choices=["task", "implicit", "explicit"],
                    help="explicit runs '/<skill> prompt' so per-step cost is measured even if the model would not pick the skill")
+    s.add_argument("--skip-verify", action="store_true", help="run even if verify-tasks finds broken checks")
     s.set_defaults(f=cmd_bench)
+
+    s = sub.add_parser("verify-tasks"); s.add_argument("--tasks", required=True); s.add_argument("--task")
+    s.add_argument("--split", default="all", choices=["dev", "holdout", "all"]); s.set_defaults(f=cmd_verify)
+
+    s = sub.add_parser("trigger"); s.add_argument("--evals", required=True); s.add_argument("--arm", action="append", required=True)
+    s.add_argument("--base"); s.add_argument("--cand"); s.add_argument("--with-skills")
+    s.add_argument("--runs", type=int, default=3); s.add_argument("--jobs", type=int, default=4)
+    s.add_argument("--claude", default="claude"); s.add_argument("--model")
+    s.add_argument("--out"); s.add_argument("--json"); s.set_defaults(f=cmd_trigger)
+
+    s = sub.add_parser("plan"); s.add_argument("--runs", required=True); s.add_argument("--base", required=True)
+    s.add_argument("--cand"); s.add_argument("--split"); s.add_argument("--min-gain", type=float, default=0.10)
+    s.add_argument("--min-saving", type=float, default=0.10); s.set_defaults(f=cmd_plan)
+
+    s = sub.add_parser("select"); s.add_argument("--runs", required=True); s.add_argument("--arm", required=True)
+    s.add_argument("--split"); s.set_defaults(f=cmd_select)
 
     s = sub.add_parser("diagnose"); s.add_argument("--runs"); s.add_argument("--arm"); s.add_argument("--split")
     s.add_argument("--live", action="store_true"); s.add_argument("--skill"); s.add_argument("--skill-dir")
@@ -255,9 +346,10 @@ def main(argv=None):
     s.set_defaults(f=cmd_diagnose)
 
     s = sub.add_parser("compare"); s.add_argument("--runs", required=True); s.add_argument("--base", required=True)
-    s.add_argument("--cand", required=True); s.add_argument("--split"); s.add_argument("--cost", default="marginal", choices=["marginal", "usd"])
+    s.add_argument("--cand", required=True); s.add_argument("--split"); s.add_argument("--cost", default="usd", choices=["usd", "marginal"])
     s.add_argument("--max-cost-increase", type=float, default=0.20); s.add_argument("--min-tasks", type=int, default=5)
-    s.add_argument("--min-saving", type=float, default=0.05)
+    s.add_argument("--min-gain", type=float, default=0.10, help="smallest pass-rate gain worth having")
+    s.add_argument("--min-saving", type=float, default=0.10, help="smallest cost saving worth having")
     s.add_argument("--out"); s.add_argument("--json"); s.set_defaults(f=cmd_compare)
 
     s = sub.add_parser("ablate"); s.add_argument("skill_dir"); s.add_argument("--out", required=True); s.add_argument("--only")
@@ -266,7 +358,7 @@ def main(argv=None):
     s = sub.add_parser("candidate"); s.add_argument("skill_dir"); s.add_argument("--out", required=True); s.set_defaults(f=cmd_candidate)
 
     s = sub.add_parser("pareto"); s.add_argument("--runs", nargs="+", required=True); s.add_argument("--split")
-    s.add_argument("--cost", default="marginal", choices=["marginal", "usd"]); s.set_defaults(f=cmd_pareto)
+    s.add_argument("--cost", default="usd", choices=["usd", "marginal"]); s.set_defaults(f=cmd_pareto)
 
     s = sub.add_parser("trace"); s.add_argument("--runs", required=True); s.add_argument("--arm", required=True)
     s.add_argument("--task", required=True); s.add_argument("--rep", type=int, default=0); s.add_argument("--item")

@@ -38,7 +38,11 @@ skillmeter parse      <skill_dir>                                    # items and
 skillmeter instrument <skill_dir> --items <repo>/evals/<skill>/items.json
 skillmeter bench      --tasks T.json --items I.json --arm base=<dir> --arm none --runs 3 --out <dir>
                       [--invoke explicit] [--model haiku] [--max-budget-usd 0.5]
-skillmeter compare    --runs <dir> --base base --cand c1 --split dev  # exit 0 = significant
+skillmeter verify-tasks --tasks T.json                                # test the checks, no model calls
+skillmeter trigger    --evals E.json --arm base=<dir> --with-skills <pack>  # does it load when it should?
+skillmeter compare    --runs <dir> --base base --cand c1 --split dev  # exit 0 = better or cheaper
+skillmeter plan       --runs <dir> --base base --cand c1              # how many tasks are needed
+skillmeter select     --runs <dir> --arm base                         # which tasks are informative
 skillmeter diagnose   --runs <dir> --arm base --skill-dir <dir> --items I.json
 skillmeter diagnose   --live --skill <name>                           # from real sessions
 skillmeter usage                                                      # which skills to work on
@@ -46,23 +50,32 @@ skillmeter ablate / candidate / pareto / trace / pr                   # see --he
 ```
 
 ### How tokens are attributed
-An instrumented skill asks the agent to write `▶ Sk` when it starts step k (about 3 tokens).
-For each model request:
-- its **output** is charged to the step it is in;
-- its **new input and cache writes** are charged to the step before it, since they are mostly
-  the tool results that step's calls produced;
+An instrumented skill asks the agent to write `▶ Sk` when it starts step k. For each model request:
+- its **output** is split between the steps written in it, by the amount of text and tool input
+  under each marker (an estimate; the sum is exact);
+- its **new input and cache writes** are charged to the steps whose tool results it carries;
 - right after loading, that input is the skill body itself, charged to `_load`.
 
 Cache reads are reported apart. Subagent tokens go to the step that spawned the subagent.
-Duplicate transcript records are removed by deduplicating on `requestId`.
+Duplicate transcript records are removed by `requestId`.
 
-### When an improvement is significant
-Measured on holdout tasks, paired by task, with 95% bootstrap CIs. One of these must hold:
-- **Cheaper**: cost per success fell by at least 5%, its CI is below 0, and the pass rate did
-  not drop.
-- **Better**: the pass-rate CI is above 0, and cost rose by at most 20%.
+### How success is measured
+- **A run passes** if every check passes. **A task's score** is its share of passing runs.
+  **The pass rate** is the average task score.
+- **Reliability (pass^k)** is the chance that k runs of a task all pass.
+- **Loading** is tested apart, with prompts that should and should not load the skill.
+- **Cost** is in dollars, per run and per success.
 
-In both cases the load rate must not fall by more than 5 points.
+`compare` pairs the arms by task, uses 95% bootstrap intervals, and gives one verdict, based on the
+smallest effects worth having (default 10 points of pass rate, 10% of cost):
+
+| Verdict | Exit | Meaning |
+|---|---:|---|
+| better | 0 | pass-rate gain of at least the minimum, interval above 0, cost up at most 20% |
+| cheaper | 0 | cost per success down by at least the minimum, interval below 0, pass rate not lower |
+| worse | 1 | pass rate clearly lower, or clearly dearer with no gain worth having |
+| no meaningful difference | 1 | intervals rule out any effect worth having |
+| not enough data | 3 | anything else; suggests how many new tasks to add |
 
 ## Example
 `examples/build-debugging/` is a full run on software_factory's `build-debugging` skill, including
@@ -71,9 +84,9 @@ rewarded following the new instruction. Scored by mutation testing on new tasks,
 made no difference (81% vs 81%), so the skill was not changed. See
 [REPORT.md](examples/build-debugging/REPORT.md).
 
-## Known limitation
-Per-step token numbers are not reliable when one model request passes several steps: its output is
-charged to the last `▶ Sk` marker.
+## Known limitations
+- Intervals are too narrow with few tasks. Treat results from under about 15 tasks as rough.
+- Quality (messy or oversized fixes) is not measured unless a task checks it.
 
 ## Develop
 ```bash

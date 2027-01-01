@@ -1,11 +1,13 @@
 """Attribute a session's tokens, tool calls and outcomes to the items of one skill.
 
 Attribution rule, per model request:
-- its *input side* (new input + cache writes) is charged to the item that was active on the
-  previous request: those tokens are mostly the tool results that item's calls produced;
-  right after the skill loads, that is `_load` (the SKILL.md body entering context);
-- its *output* is charged to the last `▶ Sk` marker written in the request, or to the item
-  carried over from before when it writes none;
+- its *input side* is charged to the items whose tool results it carries, in proportion to result
+  size, or to the item active before it when there are none; right after the skill loads, that is
+  `_load` (the SKILL.md body entering context);
+- its *output* is split between the steps written in it, in proportion to the characters (text and
+  tool inputs) under each `▶ Sk` marker; text before the first marker belongs to the item carried
+  over. Thinking tokens go to the step that the first visible content belongs to. The split is an
+  estimate; the sum over items always equals the request's exact usage;
 - cache reads are reported per item but kept apart from `marginal` tokens;
 - tool results, errors and subagent tokens go to the item whose call produced them;
 - a Read of a reference file counts as a read of that reference item.
@@ -39,7 +41,7 @@ def _segments(events: list[Event], skill: str) -> list[tuple[int, int]]:
         for j in range(start + 1, hard_end):
             e = events[j]
             if e.kind == "request":
-                found = MARKER_RE.findall(e.text + e.meta.get("thinking", ""))
+                found = MARKER_RE.findall(e.text)
                 if found:
                     marked = True
                 if "done" in found:
@@ -52,6 +54,38 @@ def _segments(events: list[Event], skill: str) -> list[tuple[int, int]]:
                 break
         out.append((start, end))
     return out
+
+
+def split_tokens(n: int, weights: dict[str, int]) -> dict[str, int]:
+    """Split n tokens in proportion to weights; the parts always add up to n."""
+    total = sum(weights.values())
+    if total <= 0:
+        return {}
+    exact = {k: n * w / total for k, w in weights.items()}
+    out = {k: int(v) for k, v in exact.items()}
+    for k in sorted(exact, key=lambda k: out[k] - exact[k])[: n - sum(out.values())]:
+        out[k] += 1
+    return out
+
+
+def split_request(e: Event, current: str) -> tuple[list[tuple], list[str], str]:
+    """Cut one request at its markers: ([(item, kind, payload)], markers, item active at the end)."""
+    pieces, markers = [], []
+    for kind, payload in e.parts or [("text", e.text)] + [("tool", t) for t in e.tools]:
+        if kind == "tool":
+            pieces.append((current, "tool", payload))
+            continue
+        pos = 0
+        for m in MARKER_RE.finditer(payload):
+            if payload[pos:m.start()].strip():
+                pieces.append((current, "text", payload[pos:m.start()]))
+            markers.append(m.group(1))
+            if m.group(1) != "done":
+                current = m.group(1)
+            pos = m.start()
+        if payload[pos:].strip():
+            pieces.append((current, "text", payload[pos:]))
+    return pieces, markers, current
 
 
 def _ref_item(path: str, refs: dict[str, str], skill: str) -> str | None:
@@ -82,33 +116,45 @@ def segment(events: list[Event], skill: str, items: list[dict] | None = None,
         user_msgs, corrections, interrupted = 0, 0, False
         terminated = False
         texts: dict[str, list] = {}
+        pending: dict[str, int] = {}  # item -> characters of tool results the next request will carry
 
         def b(iid: str) -> dict:
             return buckets.setdefault(iid, _bucket())
 
         for e in events[start + 1:end]:
             if e.kind == "request":
-                found = MARKER_RE.findall(e.text + e.meta.get("thinking", ""))
-                inp = {k: e.usage.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens",
-                                                      "cache_read_input_tokens")}
-                add_usage(b(prev_item)["usage"], inp)
-                b(prev_item)["marginal"] += inp["input_tokens"] + inp["cache_creation_input_tokens"]
+                for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"):
+                    for iid, n in split_tokens(e.usage.get(k, 0), pending or {prev_item: 1}).items():
+                        b(iid)["usage"][k] += n
+                        if k != "cache_read_input_tokens":
+                            b(iid)["marginal"] += n
+                pending = {}
+                pieces, found, current = split_request(e, current)
                 for m in found:
                     if m == "done":
                         terminated = True
-                        continue
-                    if not order or order[-1] != m:
+                    elif not order or order[-1] != m:
                         order.append(m)
                         b(m)["visits"] += 1
-                    current = m
-                owner = current
-                bk = b(owner)
-                texts.setdefault(owner, []).append(e.text)
-                bk["usage"]["output_tokens"] += e.usage.get("output_tokens", 0)
-                bk["marginal"] += e.usage.get("output_tokens", 0)
-                bk["requests"] += 1
-                for t in e.tools:
-                    texts[owner].append(f"[{t['name']}] " + json.dumps(t["input"])[:2000])
+                weights: dict[str, int] = {}
+                for iid, kind, payload in pieces:
+                    size = len(payload) if kind == "text" else len(payload["name"]) + len(json.dumps(payload["input"]))
+                    weights[iid] = weights.get(iid, 0) + size
+                output = e.usage.get("output_tokens", 0)
+                thinking = min(e.meta.get("thinking_tokens", 0), output)
+                out_split = split_tokens(output - thinking, weights or {current: 1})
+                first = pieces[0][0] if pieces else current
+                out_split[first] = out_split.get(first, 0) + thinking
+                for iid, n in out_split.items():
+                    b(iid)["usage"]["output_tokens"] += n
+                    b(iid)["marginal"] += n
+                b(current)["requests"] += 1
+                for owner, kind, t in pieces:
+                    bk = b(owner)
+                    if kind == "text":
+                        texts.setdefault(owner, []).append(t)
+                        continue
+                    texts.setdefault(owner, []).append(f"[{t['name']}] " + json.dumps(t["input"])[:2000])
                     bk["tool_calls"] += 1
                     tool_owner[t["id"]] = owner
                     sig = t["name"] + json.dumps(t["input"], sort_keys=True)[:500]
@@ -121,9 +167,11 @@ def segment(events: list[Event], skill: str, items: list[dict] | None = None,
                         if rid:
                             b(rid)["reads"] += 1
                             tool_owner[t["id"] + ":ref"] = rid
-                prev_item = owner
+                prev_item = current
             elif e.kind == "tool_result":
                 owner = tool_owner.get(e.tool_use_id, current)
+                if e.tool_use_id in tool_owner:
+                    pending[owner] = pending.get(owner, 0) + max(e.result_chars, 1)
                 bk = b(owner)
                 bk["result_chars"] += e.result_chars
                 bk["subagent_tokens"] += e.subagent_tokens

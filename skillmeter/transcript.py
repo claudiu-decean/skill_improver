@@ -51,6 +51,7 @@ class Event:
     text: str = ""
     usage: dict = field(default_factory=empty_usage)
     tools: list = field(default_factory=list)  # [{"id", "name", "input"}]
+    parts: list = field(default_factory=list)  # [("text", str) | ("tool", tool)] in written order
     tool_use_id: str = ""
     is_error: bool = False
     result_chars: int = 0
@@ -58,6 +59,12 @@ class Event:
     skill: str = ""
     sidechain: bool = False
     meta: dict = field(default_factory=dict)
+
+
+def _note_thinking(ev: Event, usage: dict) -> None:
+    tokens = (usage.get("output_tokens_details") or {}).get("thinking_tokens")
+    if tokens is not None:
+        ev.meta["thinking_tokens"] = int(tokens)
 
 
 def _skill_name(raw) -> str:
@@ -110,6 +117,7 @@ def parse(records: Iterable[dict], include_sidechains: bool = False) -> list[Eve
                 if ev is not None:
                     ev.usage = {k: int(final[k] if final.get(k) is not None else ev.usage.get(k, 0))
                                 for k in USAGE_KEYS}
+                    _note_thinking(ev, final)
             continue
 
         if rtype == "assistant":
@@ -126,10 +134,12 @@ def parse(records: Iterable[dict], include_sidechains: bool = False) -> list[Eve
             # Keep the most complete usage seen for this request (streaming placeholders are smaller).
             if int(usage.get("output_tokens") or 0) >= int(ev.usage.get("output_tokens") or 0):
                 ev.usage = {k: int(usage.get(k) or 0) for k in USAGE_KEYS}
+                _note_thinking(ev, usage)
             for b in _blocks(msg):
                 bt = b.get("type")
                 if bt == "text":
                     ev.text += b.get("text", "") + "\n"
+                    ev.parts.append(("text", b.get("text", "")))
                 elif bt == "thinking":
                     ev.meta.setdefault("thinking", "")
                     ev.meta["thinking"] += b.get("thinking", "")
@@ -140,6 +150,7 @@ def parse(records: Iterable[dict], include_sidechains: bool = False) -> list[Eve
                     seen_tool_ids.add(tid)
                     tool = {"id": tid, "name": b.get("name", ""), "input": b.get("input") or {}}
                     ev.tools.append(tool)
+                    ev.parts.append(("tool", tool))
                     if tool["name"] == "Skill":
                         inp = tool["input"]
                         name = _skill_name(inp.get("skill") or inp.get("command") or inp.get("name"))

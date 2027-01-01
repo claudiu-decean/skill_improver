@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 FIX = ROOT / "tests" / "fixtures"
 
-from skillmeter import grade, items, report, segment, stats, transcript  # noqa: E402
+from skillmeter import bench, grade, items, report, segment, stats, transcript, trigger, verify  # noqa: E402
 
 SKILL = FIX / "demo-skill"
 SPEC = items.scaffold_items(SKILL)["items"]
@@ -99,6 +99,31 @@ class SegmentTest(unittest.TestCase):
         ev = transcript.parse(recs)
         self.assertEqual(segment.segment(ev, "outer")[0]["totals"]["marginal"], 7)
         self.assertEqual(segment.segment(ev, "inner")[0]["totals"]["marginal"], 100)
+
+
+class SplitTest(unittest.TestCase):
+    def test_one_request_covering_several_steps(self):
+        recs = [{"type": "assistant", "message": {"id": "m", "content": [
+                    {"type": "text", "text": "▶ S1 " + "a" * 95 + "▶ S2 " + "b" * 95},
+                    {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "x"}}],
+                 "usage": {"output_tokens": 260, "output_tokens_details": {"thinking_tokens": 40}}}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "r" * 50}]}},
+                {"type": "assistant", "message": {"id": "n", "content": [{"type": "text", "text": "▶ S3 end ▶ done"}],
+                                                  "usage": {"input_tokens": 30, "output_tokens": 7}}}]
+        ev = transcript.parse(recs)
+        ev.insert(0, transcript.Event(kind="skill_load", seq=-1, skill="k", meta={"via": "explicit"}))
+        rec = segment.segment(ev, "k")[0]
+        it = rec["items"]
+        self.assertEqual(rec["order"], ["S1", "S2", "S3"])
+        self.assertGreater(it["S1"]["marginal"], 100)  # its text plus the thinking before it
+        self.assertEqual(it["S2"]["tool_calls"], 1)
+        self.assertEqual(it["S2"]["usage"]["input_tokens"], 30)  # the result of S2's call
+        self.assertEqual(rec["totals"]["marginal"], 297)  # nothing lost or invented
+        self.assertNotIn("b" * 95, rec["_texts"]["S1"])
+
+    def test_split_tokens_is_exact(self):
+        self.assertEqual(segment.split_tokens(10, {"a": 1, "b": 1, "c": 1}), {"a": 4, "b": 3, "c": 3})
+        self.assertEqual(sum(segment.split_tokens(997, {"a": 3, "b": 7, "c": 11}).values()), 997)
 
 
 class ExplicitLoadTest(unittest.TestCase):
@@ -199,10 +224,81 @@ class StatsTest(unittest.TestCase):
         cmp = stats.compare(runs("b", [1] * 16, [1000] * 16), runs("c", [1] * 16, [100] * 16))
         self.assertFalse(stats.decide(cmp, base_loaded=1.0, cand_loaded=0.8)["significant"])
 
+    def test_no_difference_needs_enough_tasks(self):
+        def arm(name, n, cost):
+            return runs(name, [1, 0] * n, [cost] * 2 * n)
+        few = stats.decide(stats.compare(arm("b", 6, 1000), arm("c", 6, 1010)))
+        many = stats.decide(stats.compare(arm("b", 12, 1000), arm("c", 12, 1010)))
+        self.assertEqual((few["verdict"], many["verdict"]), ("inconclusive", "no_difference"))
+
+    def test_ceiling_is_inconclusive(self):
+        d = stats.decide(stats.compare(runs("b", [1] * 24, [1000] * 24), runs("c", [1] * 24, [1000] * 24)))
+        self.assertEqual(d["verdict"], "inconclusive")
+        self.assertIn("too easy", " ".join(d["reasons"]))
+
+    def test_worse_and_better(self):
+        good, bad = [1] * 24, [1, 0, 0, 0] * 6
+        cost = [1000] * 24
+        self.assertEqual(stats.decide(stats.compare(runs("b", good, cost), runs("c", bad, cost)))["verdict"], "worse")
+        self.assertEqual(stats.decide(stats.compare(runs("b", bad, cost), runs("c", good, cost)))["verdict"], "both")
+        self.assertEqual(stats.decide(stats.compare(runs("b", [1] * 24, cost), runs("c", [1] * 24, [1500] * 24)))["verdict"], "worse")
+
+    def test_pass_all_k(self):
+        rs = runs("a", [1, 1, 1, 0], [1] * 4)
+        self.assertEqual(stats.pass_all_k(rs), (0.5, 2))
+        self.assertEqual(stats.pass_all_k(rs, 1)[0], 0.75)
+
+    def test_forced_loading_is_not_a_load_rate(self):
+        rs = [dict(r, invoke="explicit") for r in runs("a", [1, 1], [1, 1])]
+        self.assertIsNone(stats.summarize(rs)["loaded_rate"])
+
+    def test_tasks_needed(self):
+        self.assertEqual(stats.tasks_needed(0.5, 0.1), 197)
+        self.assertEqual(stats.tasks_needed(0.0, 0.1), stats.MIN_TASKS_NO_DIFFERENCE)
+
     def test_pareto(self):
         pts = [{"arm": "a", "pass_rate": 0.9, "cost_per_success": 100}, {"arm": "b", "pass_rate": 0.8, "cost_per_success": 50},
                {"arm": "c", "pass_rate": 0.7, "cost_per_success": 80}]
         self.assertEqual([p["arm"] for p in stats.pareto(pts)], ["a", "b"])
+
+
+class VerifyTest(unittest.TestCase):
+    CHECK = {"type": "file_regex", "path": "a.txt", "pattern": "^good$"}
+
+    def problems(self, **task):
+        return verify.verify_task(dict({"id": "t", "files": {"a.txt": "bad"}, "checks": [self.CHECK]}, **task), Path("."))
+
+    def test_sound_task(self):
+        ok = self.problems(reference={"files": {"a.txt": "good"}}, wrong=[{"files": {"a.txt": "goodish"}}])
+        self.assertEqual(ok, ([], []))
+
+    def test_broken_checks_are_found(self):
+        self.assertIn("already passes", self.problems(files={"a.txt": "good"})[0][0])
+        self.assertIn("reference", self.problems(reference={"files": {"a.txt": "fine"}})[0][0])
+        self.assertIn("wrong answer", self.problems(wrong=[{"label": "x", "files": {"a.txt": "good"}}])[0][0])
+
+    def test_answers_never_reach_the_project(self):
+        proj = bench.make_project({"files": {"a.txt": "bad"}, "reference": {"files": {"secret.txt": "x"}}}, Path("."), None, "", None, False)
+        self.assertFalse((proj / "secret.txt").exists())
+        shutil.rmtree(proj)
+
+
+class TriggerTest(unittest.TestCase):
+    def rows(self, arm, picked, false):
+        r = lambda should, loaded: {"arm": arm, "should": should, "loaded": loaded, "error": None, "prompt": "p", "first_skill": ""}
+        return [r(True, x) for x in picked] + [r(False, x) for x in false]
+
+    def test_gate(self):
+        s = trigger.summarize(self.rows("b", [1, 1, 1, 1], [0, 0]) + self.rows("c", [1, 1, 0, 0], [0, 1]))
+        self.assertEqual((s["c"]["picked"], s["c"]["false_loads"]), (0.5, 0.5))
+        self.assertEqual(trigger.gate(s, None, "b")[0], "pass")
+        verdict, reasons = trigger.gate(s, "b", "c")
+        self.assertEqual((verdict, len(reasons)), ("fail", 2))
+
+    def test_errors_make_it_invalid(self):
+        rows = self.rows("b", [1, 1], [0, 0])
+        rows[0]["error"] = "timeout"
+        self.assertEqual(trigger.gate(trigger.summarize(rows), None, "b")[0], "invalid")
 
 
 class ReportTest(unittest.TestCase):

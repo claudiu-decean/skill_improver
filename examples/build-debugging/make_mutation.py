@@ -160,12 +160,25 @@ print('reference passes:', passes(d['ref']), 'mutants caught:', caught)
 sys.exit(0 if passes(d['ref']) and caught >= 2 else 1)
 """
 
+def indent(asserts):
+    """The hidden asserts as the body of a test function."""
+    out = []
+    for raw in asserts.splitlines():
+        pad = " " * (len(raw) - len(raw.lstrip()))
+        out += ["    " + pad + part.strip() + "\n" for part in raw.split("; ")]
+    return "".join(out)
+
+
 def build():
     tasks = []
     for tid, prompt, mod, names, bug, ref, test, hidden, mutants in T:
         files = {f"{mod}.py": bug, f"test_{mod}.py": f"from {mod} import {names}\n\n{test}", "run_tests.py": m.RUNNER}
         spec = json.dumps({"file": f"{mod}.py", "ref": ref, "mutants": mutants})
-        tasks.append({"id": tid, "split": "holdout",
+        strong = f"from {mod} import {names}\n\n{test}\ndef test_strong():\n" + indent(hidden)
+        answers = {"reference": {"files": {f"{mod}.py": ref, f"test_{mod}.py": strong}},
+                   "wrong": [{"label": "right fix, no new test", "files": {f"{mod}.py": ref}}]
+                            + [{"label": f"mutant {i}", "files": {f"{mod}.py": c, f"test_{mod}.py": strong}} for i, c in enumerate(mutants)]}
+        tasks.append({"id": tid, "split": "holdout", **answers,
                       "prompt": prompt + " (pytest is not installed: run tests with python3 run_tests.py)",
                       "files": files, "checks": [
             {"type": "command", "label": "hidden behavior", "cmd": "python3 -B -c " + shlex.quote(f"from {mod} import {names}\n{hidden}")},
@@ -196,8 +209,7 @@ def verify(data):
             if not run(setup(code), runner): problems.append(f"mutant {i} caught by shipped test")
             if run(setup(code), hid): problems.append(f"mutant {i} is not wrong")
         # a thorough test file (the hidden asserts) must be able to pass the mutation check
-        strong = f"from {mod} import {names}\n\n{test}\ndef test_strong():\n" + "".join(f"    {l}\n" for raw in hidden.splitlines()
-                                                              for l in raw.replace("; ", "\n" + " " * (len(raw) - len(raw.lstrip()))).splitlines())
+        strong = t["reference"]["files"][f"test_{mod}.py"]
         if not run(setup(ref, strong), mut): problems.append("thorough tests fail the mutation check")
         if problems:
             bad += 1
