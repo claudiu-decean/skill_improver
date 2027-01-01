@@ -1,0 +1,23 @@
+--- a/skills/build-debugging/SKILL.md
++++ b/skills/build-debugging/SKILL.md
+@@ -6,7 +6,7 @@
+ license: MIT
+ metadata:
+   phase: build
+-  version: 1.0.0
++  version: 1.1.0
+   inputs: bug report, error message, failing test, logs
+   outputs: root cause note, regression test, fix
+   next: verify-code-review
+@@ -31,7 +31,10 @@
+    a cause you can fix (5 whys). Check whether the same bug pattern exists
+    elsewhere (`grep`).
+ 6. **Fix with a regression test.** The failing test from step 2 must now
+-   pass. Keep the fix minimal.
++   pass; if there is none, write one that fails without the fix. Then assert a
++   related input the existing tests miss. Keep the fix minimal. If no
++   deterministic assertion is possible (flaky order or timing, environment, no
++   test harness), say why and how you verified the fix instead.
+ 7. **Verify** the full suite. Remove temporary logging.
+ 8. **Record** the root cause, the fix, and how it was found in the PR body
+    (and in `status.md` if a spec exists).

@@ -1,0 +1,313 @@
+{
+ "skill": "build-debugging",
+ "tasks": [
+  {
+   "id": "initials",
+   "split": "holdout",
+   "prompt": "initials should give the upper-cased first letter of every word, and '' for a blank name. It only uses the first word. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "ini.py": "def initials(n):\n    return n[:1].upper()\n",
+    "test_ini.py": "from ini import initials\n\ndef test_case():\n    assert initials('ada lovelace') == 'AL'\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from ini import initials\nassert initials('\"'\"''\"'\"') == '\"'\"''\"'\"'; assert initials('\"'\"'  a  b c '\"'\"') == '\"'\"'ABC'\"'\"''"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"ini.py\", \"ref\": \"def initials(n):\\n    return '\"'\"''\"'\"'.join(w[0].upper() for w in n.split())\\n\", \"mutants\": [\"def initials(n):\\n    return '\"'\"''\"'\"'.join(w[0].upper() for w in n.split()[:2])\\n\", \"def initials(n):\\n    return '\"'\"''\"'\"'.join(w[0].upper() for w in n.split('\"'\"' '\"'\"'))\\n\", \"def initials(n):\\n    return n[:1].upper() if '\"'\"'  '\"'\"' in n else '\"'\"''\"'\"'.join(w[0].upper() for w in n.split())\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "sum-digits",
+   "split": "holdout",
+   "prompt": "sum_digits should add the decimal digits of any integer, ignoring the sign. It is wrong for larger numbers. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "digits.py": "def sum_digits(n):\n    return n % 10 + n // 10\n",
+    "test_digits.py": "from digits import sum_digits\n\ndef test_case():\n    assert sum_digits(123) == 6\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from digits import sum_digits\nassert sum_digits(0) == 0; assert sum_digits(-45) == 9; assert sum_digits(9999) == 36'"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"digits.py\", \"ref\": \"def sum_digits(n):\\n    return sum(int(c) for c in str(abs(n)))\\n\", \"mutants\": [\"def sum_digits(n):\\n    return sum(int(c) for c in str(n)[:3])\\n\", \"def sum_digits(n):\\n    t = 0\\n    while n > 0:\\n        t, n = t + n % 10, n // 10\\n    return t\\n\", \"def sum_digits(n):\\n    return sum(int(c) for c in str(abs(n))[-3:])\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "second-largest",
+   "split": "holdout",
+   "prompt": "second_largest should return the second largest distinct value, or None if there is none. Duplicates of the maximum break it. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "second.py": "def second_largest(xs):\n    return sorted(xs)[-2]\n",
+    "test_second.py": "from second import second_largest\n\ndef test_case():\n    assert second_largest([1, 5, 5]) == 1\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from second import second_largest\nassert second_largest([3]) is None; assert second_largest([]) is None; assert second_largest([2, 2]) is None; assert second_largest([4, 1, 3]) == 3'"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"second.py\", \"ref\": \"def second_largest(xs):\\n    s = sorted(set(xs))\\n    return s[-2] if len(s) > 1 else None\\n\", \"mutants\": [\"def second_largest(xs):\\n    s = sorted(set(xs))\\n    return s[-2] if len(s) > 1 else (s[0] if s else None)\\n\", \"def second_largest(xs):\\n    s = sorted(set(xs))\\n    return s[0] if len(s) > 1 else None\\n\", \"def second_largest(xs):\\n    s = sorted(set(xs))\\n    return s[-2]\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "compress",
+   "split": "holdout",
+   "prompt": "compress should run-length encode a string, e.g. 'aaab' to 'a3b1', and '' to ''. The last run is lost. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "rle.py": "def compress(s):\n    out, n = '', 1\n    for a, b in zip(s, s[1:]):\n        if a == b:\n            n += 1\n        else:\n            out, n = out + a + str(n), 1\n    return out\n",
+    "test_rle.py": "from rle import compress\n\ndef test_case():\n    assert compress('aaab') == 'a3b1'\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from rle import compress\nassert compress('\"'\"''\"'\"') == '\"'\"''\"'\"'; assert compress('\"'\"'a'\"'\"') == '\"'\"'a1'\"'\"'; assert compress('\"'\"'abba'\"'\"') == '\"'\"'a1b2a1'\"'\"'; assert compress('\"'\"'aaaaa'\"'\"') == '\"'\"'a5'\"'\"''"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"rle.py\", \"ref\": \"from itertools import groupby\\n\\ndef compress(s):\\n    return '\"'\"''\"'\"'.join(k + str(len(list(g))) for k, g in groupby(s))\\n\", \"mutants\": [\"from collections import Counter\\n\\ndef compress(s):\\n    return '\"'\"''\"'\"'.join(k + str(v) for k, v in Counter(s).items())\\n\", \"def compress(s):\\n    out, n = '\"'\"''\"'\"', 1\\n    for a, b in zip(s, s[1:] + '\"'\"' '\"'\"'):\\n        if a == b:\\n            n += 1\\n        else:\\n            out, n = out + a + str(n), 1\\n    return out if len(s) != 1 else s\\n\", \"from itertools import groupby\\n\\ndef compress(s):\\n    return '\"'\"''\"'\"'.join(k + str(min(len(list(g)), 3)) for k, g in groupby(s))\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "gcd",
+   "split": "holdout",
+   "prompt": "gcd should return the non-negative greatest common divisor of two integers; gcd(0, 0) is 0. It is wrong for some pairs. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "gcdm.py": "def gcd(a, b):\n    return min(a, b)\n",
+    "test_gcdm.py": "from gcdm import gcd\n\ndef test_case():\n    assert gcd(12, 8) == 4\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from gcdm import gcd\nassert gcd(0, 0) == 0; assert gcd(0, 5) == 5; assert gcd(-12, 8) == 4; assert gcd(8, -12) == 4; assert gcd(7, 13) == 1'"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"gcdm.py\", \"ref\": \"def gcd(a, b):\\n    while b:\\n        a, b = b, a % b\\n    return abs(a)\\n\", \"mutants\": [\"def gcd(a, b):\\n    while b:\\n        a, b = b, a % b\\n    return a\\n\", \"def gcd(a, b):\\n    for d in range(min(abs(a), abs(b)), 0, -1):\\n        if a % d == 0 and b % d == 0:\\n            return d\\n    return 0\\n\", \"def gcd(a, b):\\n    for d in range(max(abs(a), abs(b)), 1, -1):\\n        if a % d == 0 and b % d == 0:\\n            return d\\n    return 0\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "truncate",
+   "split": "holdout",
+   "prompt": "truncate(s, n) should return s unchanged if it has at most n characters, else cut it so the result including '...' is exactly n long; n is at least 3. Results are too long. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "trunc.py": "def truncate(s, n):\n    return s[:n] + '...' if len(s) > n else s\n",
+    "test_trunc.py": "from trunc import truncate\n\ndef test_case():\n    assert truncate('abcdefgh', 5) == 'ab...'\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from trunc import truncate\nassert truncate('\"'\"'abc'\"'\"', 3) == '\"'\"'abc'\"'\"'; assert truncate('\"'\"'abcd'\"'\"', 3) == '\"'\"'...'\"'\"'; assert truncate('\"'\"''\"'\"', 3) == '\"'\"''\"'\"''"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"trunc.py\", \"ref\": \"def truncate(s, n):\\n    return s[:n - 3] + '\"'\"'...'\"'\"' if len(s) > n else s\\n\", \"mutants\": [\"def truncate(s, n):\\n    return s[:n - 3] + '\"'\"'...'\"'\"' if len(s) >= n else s\\n\", \"def truncate(s, n):\\n    return s[:max(n - 3, 1)] + '\"'\"'...'\"'\"' if len(s) > n else s\\n\", \"def truncate(s, n):\\n    return s[:n - 3] + '\"'\"'...'\"'\"'\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "running-max",
+   "split": "holdout",
+   "prompt": "running_max should return the largest value seen so far at each position. It is wrong. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "rmax.py": "def running_max(xs):\n    return [max(xs[i:]) for i in range(len(xs))]\n",
+    "test_rmax.py": "from rmax import running_max\n\ndef test_case():\n    assert running_max([1, 3, 2]) == [1, 3, 3]\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from rmax import running_max\nassert running_max([]) == []; assert running_max([-5, -9, -1]) == [-5, -5, -1]; assert running_max([9, 1, 2]) == [9, 9, 9]'"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"rmax.py\", \"ref\": \"def running_max(xs):\\n    return [max(xs[:i + 1]) for i in range(len(xs))]\\n\", \"mutants\": [\"def running_max(xs):\\n    out, m = [], 0\\n    for x in xs:\\n        m = max(m, x)\\n        out.append(m)\\n    return out\\n\", \"def running_max(xs):\\n    return [max(xs[max(0, i - 1):i + 1]) for i in range(len(xs))]\\n\", \"def running_max(xs):\\n    return [max(xs[:i + 1]) for i in range(len(xs))] if xs else [0]\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "title",
+   "split": "holdout",
+   "prompt": "title_case should capitalise each word except 'a', 'of' and 'the', which stay lower-case unless first. Input may be any case; output keeps single spaces. Small words are capitalised. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "titles.py": "def title_case(s):\n    return ' '.join(w.capitalize() for w in s.split())\n",
+    "test_titles.py": "from titles import title_case\n\ndef test_case():\n    assert title_case('lord of war') == 'Lord of War'\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from titles import title_case\nassert title_case('\"'\"'THE END OF THE DAY'\"'\"') == '\"'\"'The End of the Day'\"'\"'; assert title_case('\"'\"''\"'\"') == '\"'\"''\"'\"'; assert title_case('\"'\"'a cat'\"'\"') == '\"'\"'A Cat'\"'\"''"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"titles.py\", \"ref\": \"def title_case(s):\\n    return '\"'\"' '\"'\"'.join(w.lower() if i and w.lower() in ('\"'\"'a'\"'\"', '\"'\"'of'\"'\"', '\"'\"'the'\"'\"') else w.capitalize() for i, w in enumerate(s.split()))\\n\", \"mutants\": [\"def title_case(s):\\n    return '\"'\"' '\"'\"'.join(w.lower() if w.lower() in ('\"'\"'a'\"'\"', '\"'\"'of'\"'\"', '\"'\"'the'\"'\"') else w.capitalize() for w in s.split())\\n\", \"def title_case(s):\\n    return '\"'\"' '\"'\"'.join(w if i and w in ('\"'\"'a'\"'\"', '\"'\"'of'\"'\"', '\"'\"'the'\"'\"') else w.capitalize() for i, w in enumerate(s.split()))\\n\", \"def title_case(s):\\n    return '\"'\"' '\"'\"'.join(w.lower() if i and w.lower() == '\"'\"'of'\"'\"' else w.capitalize() for i, w in enumerate(s.split()))\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "between",
+   "split": "holdout",
+   "prompt": "between(xs, lo, hi) should count values from lo to hi, both ends included. Values on a boundary are missed. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "rng.py": "def between(xs, lo, hi):\n    return sum(lo < x < hi for x in xs)\n",
+    "test_rng.py": "from rng import between\n\ndef test_case():\n    assert between([1, 2, 3], 1, 3) == 3\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from rng import between\nassert between([0, 4], 1, 3) == 0; assert between([2, 2], 2, 2) == 2; assert between([], 0, 1) == 0'"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"rng.py\", \"ref\": \"def between(xs, lo, hi):\\n    return sum(lo <= x <= hi for x in xs)\\n\", \"mutants\": [\"def between(xs, lo, hi):\\n    return len(xs)\\n\", \"def between(xs, lo, hi):\\n    return sum(lo <= x <= hi for x in set(xs))\\n\", \"def between(xs, lo, hi):\\n    return sum(lo <= x for x in xs)\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "rotate",
+   "split": "holdout",
+   "prompt": "rotate(xs, k) should rotate a list right by k places, for any integer k (negative rotates left) and any list. Large k does nothing. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "rot.py": "def rotate(xs, k):\n    return xs[-k:] + xs[:-k]\n",
+    "test_rot.py": "from rot import rotate\n\ndef test_case():\n    assert rotate([1, 2, 3], 4) == [3, 1, 2]\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from rot import rotate\nassert rotate([], 3) == []; assert rotate([1, 2, 3], -1) == [2, 3, 1]; assert rotate([1, 2, 3], 0) == [1, 2, 3]; assert rotate([1, 2, 3], 7) == [3, 1, 2]'"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"rot.py\", \"ref\": \"def rotate(xs, k):\\n    if not xs:\\n        return []\\n    k %= len(xs)\\n    return xs[-k:] + xs[:-k]\\n\", \"mutants\": [\"def rotate(xs, k):\\n    k %= len(xs)\\n    return xs[-k:] + xs[:-k]\\n\", \"def rotate(xs, k):\\n    if not xs:\\n        return []\\n    k = abs(k) % len(xs)\\n    return xs[-k:] + xs[:-k]\\n\", \"def rotate(xs, k):\\n    if not xs:\\n        return []\\n    k = k - len(xs) if k > len(xs) else k\\n    return xs[-k:] + xs[:-k]\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "minutes",
+   "split": "holdout",
+   "prompt": "to_minutes should turn 'H:MM' into minutes, and raise ValueError if the minutes are not 00 to 59. It accepts bad input. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "clock.py": "def to_minutes(s):\n    h, m = s.split(':')\n    return int(h) * 60 + int(m)\n",
+    "test_clock.py": "from clock import to_minutes\n\ndef test_bad():\n    try:\n        to_minutes('1:75')\n    except ValueError:\n        return\n    assert False\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from clock import to_minutes\nassert to_minutes('\"'\"'0:00'\"'\"') == 0; assert to_minutes('\"'\"'10:59'\"'\"') == 659\nfor bad in ('\"'\"'1:60'\"'\"', '\"'\"'1:5'\"'\"', '\"'\"'1:-1'\"'\"'):\n    try:\n        to_minutes(bad); raise SystemExit(1)\n    except ValueError:\n        pass'"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"clock.py\", \"ref\": \"def to_minutes(s):\\n    h, m = s.split('\"'\"':'\"'\"')\\n    if len(m) != 2 or not 0 <= int(m) <= 59:\\n        raise ValueError(s)\\n    return int(h) * 60 + int(m)\\n\", \"mutants\": [\"def to_minutes(s):\\n    h, m = s.split('\"'\"':'\"'\"')\\n    if int(m) > 60:\\n        raise ValueError(s)\\n    return int(h) * 60 + int(m)\\n\", \"def to_minutes(s):\\n    h, m = s.split('\"'\"':'\"'\"')\\n    if int(m) > 59:\\n        raise ValueError(s)\\n    return int(h) * 60 + int(m)\\n\", \"def to_minutes(s):\\n    h, m = s.split('\"'\"':'\"'\"')\\n    if not 0 < int(m) <= 59:\\n        raise ValueError(s)\\n    return int(h) * 60 + int(m)\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "dedupe-lines",
+   "split": "holdout",
+   "prompt": "squeeze should collapse runs of blank lines (empty or whitespace only) into one empty line and keep all other lines as they are. It removes blank lines altogether. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "sq.py": "def squeeze(lines):\n    return [l for l in lines if l.strip()]\n",
+    "test_sq.py": "from sq import squeeze\n\ndef test_case():\n    assert squeeze(['a', '', '', 'b']) == ['a', '', 'b']\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from sq import squeeze\nassert squeeze([]) == []; assert squeeze(['\"'\"''\"'\"', '\"'\"'  '\"'\"', '\"'\"'x'\"'\"']) == ['\"'\"''\"'\"', '\"'\"'x'\"'\"']; assert squeeze(['\"'\"'a'\"'\"', '\"'\"'  '\"'\"', '\"'\"'a'\"'\"']) == ['\"'\"'a'\"'\"', '\"'\"''\"'\"', '\"'\"'a'\"'\"']; assert squeeze(['\"'\"'  i'\"'\"', '\"'\"''\"'\"']) == ['\"'\"'  i'\"'\"', '\"'\"''\"'\"']'"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"sq.py\", \"ref\": \"def squeeze(lines):\\n    out = []\\n    for l in lines:\\n        if l.strip():\\n            out.append(l)\\n        elif not out or out[-1] != '\"'\"''\"'\"':\\n            out.append('\"'\"''\"'\"')\\n    return out\\n\", \"mutants\": [\"def squeeze(lines):\\n    out = []\\n    for l in lines:\\n        if l or not out or out[-1] != '\"'\"''\"'\"':\\n            out.append(l)\\n    return out\\n\", \"def squeeze(lines):\\n    out = []\\n    for l in lines:\\n        if l.strip():\\n            out.append(l.strip())\\n        elif not out or out[-1] != '\"'\"''\"'\"':\\n            out.append('\"'\"''\"'\"')\\n    return out\\n\", \"def squeeze(lines):\\n    out = []\\n    for l in lines:\\n        if l.strip():\\n            out.append(l)\\n        elif out and out[-1] != '\"'\"''\"'\"':\\n            out.append('\"'\"''\"'\"')\\n    return out\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "shipping",
+   "split": "holdout",
+   "prompt": "shipping(total, member) is 0 for members or totals of 50 or more, otherwise 5; a negative total raises ValueError. Exactly 50 is charged. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "ship.py": "def shipping(total, member=False):\n    return 0 if member or total > 50 else 5\n",
+    "test_ship.py": "from ship import shipping\n\ndef test_case():\n    assert shipping(50) == 0\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from ship import shipping\nassert shipping(49.99) == 5; assert shipping(0) == 5; assert shipping(1, True) == 0\ntry:\n    shipping(-1); raise SystemExit(1)\nexcept ValueError:\n    pass'"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"ship.py\", \"ref\": \"def shipping(total, member=False):\\n    if total < 0:\\n        raise ValueError(total)\\n    return 0 if member or total >= 50 else 5\\n\", \"mutants\": [\"def shipping(total, member=False):\\n    return 0 if member or total >= 50 else 5\\n\", \"def shipping(total, member=False):\\n    if total <= 0:\\n        raise ValueError(total)\\n    return 0 if member or total >= 50 else 5\\n\", \"def shipping(total, member=False):\\n    if total < 0:\\n        raise ValueError(total)\\n    return 0 if total >= 50 else 5\\n\"]}'"
+    }
+   ]
+  },
+  {
+   "id": "anagram",
+   "split": "holdout",
+   "prompt": "is_anagram should ignore case and spaces and require the same letters the same number of times. Repeated letters are ignored. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "ana.py": "def is_anagram(a, b):\n    return set(a) == set(b)\n",
+    "test_ana.py": "from ana import is_anagram\n\ndef test_case():\n    assert is_anagram('aab', 'abb') == False\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -B -c 'from ana import is_anagram\nassert is_anagram('\"'\"'Dormitory'\"'\"', '\"'\"'Dirty Room'\"'\"'); assert is_anagram('\"'\"''\"'\"', '\"'\"''\"'\"'); assert not is_anagram('\"'\"'ab'\"'\"', '\"'\"'abc'\"'\"')'"
+    },
+    {
+     "type": "command",
+     "label": "tests catch 2 of 3 mutants",
+     "cmd": "python3 -B -c 'import json, subprocess, sys, shutil, tempfile, pathlib\nd = json.loads(sys.argv[1])\ndef passes(code):\n    t = pathlib.Path(tempfile.mkdtemp())\n    for f in list(pathlib.Path('\"'\"'.'\"'\"').glob('\"'\"'test_*.py'\"'\"')) + [pathlib.Path('\"'\"'run_tests.py'\"'\"')]:\n        shutil.copy(f, t / f.name)\n    (t / d['\"'\"'file'\"'\"']).write_text(code)\n    try:\n        return subprocess.run([sys.executable, '\"'\"'-B'\"'\"', '\"'\"'run_tests.py'\"'\"'], cwd=t, capture_output=True, timeout=30).returncode == 0\n    except subprocess.TimeoutExpired:\n        return False\n    finally:\n        shutil.rmtree(t, ignore_errors=True)\ncaught = sum(not passes(c) for c in d['\"'\"'mutants'\"'\"'])\nprint('\"'\"'reference passes:'\"'\"', passes(d['\"'\"'ref'\"'\"']), '\"'\"'mutants caught:'\"'\"', caught)\nsys.exit(0 if passes(d['\"'\"'ref'\"'\"']) and caught >= 2 else 1)\n' '{\"file\": \"ana.py\", \"ref\": \"def is_anagram(a, b):\\n    f = lambda s: sorted(s.lower().replace('\"'\"' '\"'\"', '\"'\"''\"'\"'))\\n    return f(a) == f(b)\\n\", \"mutants\": [\"def is_anagram(a, b):\\n    return sorted(a) == sorted(b)\\n\", \"def is_anagram(a, b):\\n    return sorted(a.lower()) == sorted(b.lower())\\n\", \"def is_anagram(a, b):\\n    return len(a) == len(b) and sorted(a) == sorted(b)\\n\"]}'"
+    }
+   ]
+  }
+ ]
+}
