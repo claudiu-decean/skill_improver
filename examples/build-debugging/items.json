@@ -1,0 +1,88 @@
+{
+  "skill": "build-debugging",
+  "version": 1,
+  "items": [
+    {
+      "id": "S1",
+      "kind": "step",
+      "title": "Capture the symptom precisely",
+      "objective": "The exact failing test and error are stated",
+      "done_when": [
+        {
+          "type": "trace_regex",
+          "pattern": "(assert|AssertionError|FAILED|failed)"
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "kind": "step",
+      "title": "Reproduce",
+      "objective": "The failure is reproduced by running the tests",
+      "done_when": [
+        {
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_regex": "python"
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "kind": "step",
+      "title": "Isolate",
+      "objective": "TODO: what 'Isolate' must achieve",
+      "done_when": []
+    },
+    {
+      "id": "S4",
+      "kind": "step",
+      "title": "Hypothesize, then test",
+      "objective": "TODO: what 'Hypothesize, then test' must achieve",
+      "done_when": []
+    },
+    {
+      "id": "S5",
+      "kind": "step",
+      "title": "Find the root cause",
+      "objective": "TODO: what 'Find the root cause' must achieve",
+      "done_when": []
+    },
+    {
+      "id": "S6",
+      "kind": "step",
+      "title": "Fix with a regression test",
+      "objective": "TODO: what 'Fix with a regression test' must achieve",
+      "done_when": []
+    },
+    {
+      "id": "S7",
+      "kind": "step",
+      "title": "Verify",
+      "objective": "TODO: what 'Verify' must achieve",
+      "done_when": []
+    },
+    {
+      "id": "S8",
+      "kind": "step",
+      "title": "Record",
+      "objective": "TODO: what 'Record' must achieve",
+      "done_when": []
+    },
+    {
+      "id": "H1",
+      "kind": "section",
+      "title": "Flaky tests"
+    },
+    {
+      "id": "H2",
+      "kind": "section",
+      "title": "Rules"
+    },
+    {
+      "id": "H3",
+      "kind": "section",
+      "title": "Definition of done"
+    }
+  ]
+}

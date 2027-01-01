@@ -1,0 +1,19 @@
+{
+  "skill": "skill-improve",
+  "should_trigger": [
+    "Improve all the skills in software_factory and open PRs for the wins.",
+    "Make my build-debugging skill cheaper and more reliable, end to end.",
+    "Run the whole skill improvement loop on the review skill."
+  ],
+  "should_not_trigger": [
+    {
+      "prompt": "Only set up the live telemetry hook for skills.",
+      "expect": "skill-telemetry"
+    },
+    {
+      "prompt": "Improve the README of this repo.",
+      "expect": null
+    }
+  ],
+  "expected_behavior": []
+}

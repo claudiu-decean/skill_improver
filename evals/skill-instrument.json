@@ -1,0 +1,19 @@
+{
+  "skill": "skill-instrument",
+  "should_trigger": [
+    "Instrument the build-debugging skill so we can measure each step.",
+    "Add objectives and done-when checks to every step of my deploy skill.",
+    "Before we optimize it, split skills/review/SKILL.md into measurable items."
+  ],
+  "should_not_trigger": [
+    {
+      "prompt": "Run the eval tasks for build-debugging against the no-skill baseline.",
+      "expect": "skill-benchmark"
+    },
+    {
+      "prompt": "Add a new skill for Terraform reviews.",
+      "expect": null
+    }
+  ],
+  "expected_behavior": []
+}

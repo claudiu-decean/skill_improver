@@ -1,0 +1,29 @@
+{
+  "skill": "<skill-name>",
+  "notes": "Tasks drawn from real requests. Holdout is locked once run: never read during optimization.",
+  "tasks": [
+    {
+      "id": "off-by-one-total",
+      "split": "dev",
+      "prompt": "tests/test_cart.py::test_total fails. Find the bug and fix it.",
+      "fixture": "fixtures/off-by-one-total",
+      "checks": [
+        {"type": "command", "cmd": "python3 -m pytest -q", "label": "suite passes"},
+        {"type": "file_regex", "path": "tests/test_cart.py", "pattern": "def test_.*regress|def test_.*empty", "label": "regression test added"}
+      ]
+    },
+    {
+      "id": "inline-files-example",
+      "split": "holdout",
+      "prompt": "Why does parse('') crash? Fix it.",
+      "files": {
+        "parse.py": "def parse(s):\n    return s.split(',')[0].strip()[0]\n",
+        "test_parse.py": "from parse import parse\n\ndef test_basic():\n    assert parse('a, b') == 'a'\n"
+      },
+      "checks": [
+        {"type": "command", "cmd": "python3 -c \"from parse import parse; parse('')\""},
+        {"type": "rubric", "text": "The answer names the root cause (indexing an empty string), not just the symptom"}
+      ]
+    }
+  ]
+}

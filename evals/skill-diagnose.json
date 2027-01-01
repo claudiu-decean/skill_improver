@@ -1,0 +1,19 @@
+{
+  "skill": "skill-diagnose",
+  "should_trigger": [
+    "Why does my skill fail so often? Here are the benchmark runs.",
+    "Which steps of the debugging skill eat the most tokens?",
+    "Give me a per-step scorecard for skill-x from the last runs."
+  ],
+  "should_not_trigger": [
+    {
+      "prompt": "Try edits to the skill and keep the ones that cut tokens on dev tasks.",
+      "expect": "skill-optimize"
+    },
+    {
+      "prompt": "Diagnose why our CI build is failing.",
+      "expect": null
+    }
+  ],
+  "expected_behavior": []
+}

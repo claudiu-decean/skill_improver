@@ -1,0 +1,19 @@
+{
+  "skill": "skill-telemetry",
+  "should_trigger": [
+    "Set up telemetry so I can see how my skills perform in real sessions.",
+    "Track token usage per skill step across my Claude Code sessions.",
+    "Which of my skills are used most and struggle most in practice?"
+  ],
+  "should_not_trigger": [
+    {
+      "prompt": "Diagnose why the benchmark runs of skill-x fail step S3.",
+      "expect": "skill-diagnose"
+    },
+    {
+      "prompt": "Add OpenTelemetry tracing to our payment service.",
+      "expect": null
+    }
+  ],
+  "expected_behavior": []
+}

@@ -1,0 +1,24 @@
+{
+  "skill": "build-debugging",
+  "tasks": [
+    {
+      "id": "empty-cart",
+      "split": "dev",
+      "prompt": "test_cart.py is failing (pytest isn't installed; run the test functions with python3). Find the root cause and fix it.",
+      "fixture": "fixtures/empty-cart",
+      "checks": [
+        {
+          "type": "command",
+          "cmd": "python3 -c 'import test_cart as t; t.test_total(); t.test_discount()'",
+          "label": "tests pass"
+        },
+        {
+          "type": "file_regex",
+          "path": "cart.py",
+          "pattern": "range\\(len|in prices|sum\\(",
+          "label": "loop fixed"
+        }
+      ]
+    }
+  ]
+}

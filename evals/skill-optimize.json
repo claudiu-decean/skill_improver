@@ -1,0 +1,19 @@
+{
+  "skill": "skill-optimize",
+  "should_trigger": [
+    "Optimize the build-debugging skill using the diagnosis we just wrote.",
+    "Shrink this skill without losing pass rate: try edits and measure them.",
+    "Harden the deploy skill: it skips verification; iterate on candidates."
+  ],
+  "should_not_trigger": [
+    {
+      "prompt": "Run the benchmark for the baseline of skill-x first.",
+      "expect": "skill-benchmark"
+    },
+    {
+      "prompt": "Optimize this SQL query.",
+      "expect": null
+    }
+  ],
+  "expected_behavior": []
+}

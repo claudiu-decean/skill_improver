@@ -1,0 +1,19 @@
+{
+  "skill": "skill-benchmark",
+  "should_trigger": [
+    "Benchmark the build-debugging skill against running with no skill.",
+    "Write eval tasks for my release skill and measure pass rate and tokens.",
+    "A/B test the new version of the review skill against the current one."
+  ],
+  "should_not_trigger": [
+    {
+      "prompt": "Improve my review skill end to end and open a PR if it gets better.",
+      "expect": "skill-improve"
+    },
+    {
+      "prompt": "Benchmark our API latency under load.",
+      "expect": null
+    }
+  ],
+  "expected_behavior": []
+}
