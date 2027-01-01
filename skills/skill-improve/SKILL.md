@@ -2,12 +2,12 @@
 name: skill-improve
 description: >-
   Runs the whole skill improvement loop (instrument, benchmark, diagnose, optimize, holdout
-  check) and opens a PR when a significantly better version is found. Use to improve a skill or a whole skill pack.
+  check) and opens a PR when a clearly better or cheaper version is found. Use to improve a skill or a whole skill pack.
 license: MIT
 metadata:
   version: 0.1.0
   inputs: a skill folder, or a folder of skills; optional budget (USD or candidates)
-  outputs: report.md; a PR on the skill's repo when the result is significant
+  outputs: report.md; a PR on the skill's repo when the result is better or cheaper
   next: ""
 ---
 
@@ -35,7 +35,8 @@ metadata:
    - **Exit 0: better or cheaper.** Either the pass rate rose by at least min-gain with its 95% CI
      above 0 and cost rose at most 20%; or cost per success fell by at least min-saving with its CI
      below 0 and no pass-rate drop.
-   - **Exit 1: worse, or no meaningful difference.** Drop the candidate.
+   - **Exit 1: worse, or no meaningful difference.** Drop the candidate. If it says "better but
+     dearer", show the user both numbers and let them decide.
    - **Exit 3: not enough data.** Write the number of new tasks it suggests; never rerun these.
    - **Loading:** `skillmeter trigger --evals … --arm base=<skill_dir> --arm final=<finalist>
      --base base --cand final --with-skills <pack>` must pass if the description changed.
@@ -67,4 +68,4 @@ metadata:
 ## Definition of done
 - [ ] Baseline, diagnosis, ledger and holdout decision saved under `$W`
 - [ ] report.md written
-- [ ] If the result is significant, the PR is open and linked to the user; if not, the reason is given
+- [ ] If the result is better or cheaper, the PR is open and linked to the user; if not, the reason is given

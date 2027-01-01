@@ -150,7 +150,8 @@ def probe(arm: str, arm_skill: Path | None, skill_name: str, task: dict, rep: in
                                         judge_cmd=judge_cmd) if seg else {}
         return {
             "arm": arm, "task": task["id"], "split": task["split"], "rep": rep, "error": error, "invoke": mode,
-            "pass": g["pass"] if not error else None, "checks": g["checks"], "loaded": loaded,
+            "pass": g["pass"] if not error else None, "checks": g["checks"],
+            "loaded": loaded if arm_skill is not None else None,  # no skill, nothing to load
             "usage": usage, "marginal": total_marginal, "usage_mismatch": mismatch, "cache_read": usage["cache_read_input_tokens"],
             "usd": (result.meta.get("total_cost_usd") if result else None),
             "turns": (result.meta.get("num_turns") if result else None), "seconds": round(secs, 1),

@@ -3,7 +3,7 @@
 Unit of analysis: the task (repeats of a task are averaged first), so every task counts equally and
 tasks are paired across arms.
 
-Verdicts (see `decide`): better, cheaper, both, worse, no_difference, inconclusive. "no_difference"
+Verdicts (see `decide`): better, cheaper, both, tradeoff, worse, no_difference, inconclusive. "no_difference"
 is a positive finding (the intervals exclude any effect worth having); "inconclusive" means the
 data cannot tell, so more tasks are needed.
 """
@@ -54,8 +54,10 @@ def pass_all_k(records: list[dict], k: int | None = None) -> tuple[float | None,
 
 
 def loaded_rate(records: list[dict]) -> float | None:
-    """Share of runs that loaded the skill. None when loading was forced: that says nothing."""
-    free = [float(bool(r.get("loaded"))) for r in records if r.get("invoke") != "explicit"]
+    """Share of runs that loaded the skill. None when that says nothing: loading was forced, or the
+    arm has no skill to load."""
+    free = [float(bool(r.get("loaded"))) for r in records
+            if r.get("invoke") != "explicit" and r.get("loaded") is not None and r.get("arm") != "none"]
     return mean(free) if free else None
 
 
@@ -137,6 +139,7 @@ def decide(cmp: dict, *, min_gain: float = 0.10, min_saving: float = 0.10, max_p
     better         pass-rate CI above 0, gain at least min_gain, cost up at most max_cost_increase
     cheaper        cost-per-success CI below 0, saving at least min_saving, pass rate not lower
     both           both of the above
+    tradeoff       pass rate as for better, but cost rose more than max_cost_increase
     worse          pass-rate CI below 0; or clearly dearer with no gain worth having; or the skill
                    loads less often
     no_difference  CIs for pass rate and cost lie inside the smallest worthwhile effects
@@ -166,17 +169,22 @@ def decide(cmp: dict, *, min_gain: float = 0.10, min_saving: float = 0.10, max_p
         if cheaper:
             reasons.append(f"cost per success {cmp['cps_rel']:+.1%} (CI {cps_ci[0]:+.1%}..{cps_ci[1]:+.1%})")
         return out("both" if better and cheaper else "better" if better else "cheaper", *reasons)
+    if lo > 0 and gain >= min_gain - eps:  # a real gain, but over the cost limit
+        return out("tradeoff", pass_text, cost_text, f"over the {max_cost_increase:.0%} cost limit: a person must decide")
     if hi < 0:
         return out("worse", pass_text)
     if cost_ci and cost_ci[0] > min_saving and hi < min_gain:
         return out("worse", cost_text, "and no pass-rate gain worth having")
 
     ceiling = min(cmp.get("base_pass", 0), cmp.get("cand_pass", 0)) >= CEILING
+    floor = max(cmp.get("base_pass", 1), cmp.get("cand_pass", 1)) <= 1 - CEILING
     inside = -min_gain < lo and hi < min_gain and bool(cost_ci) and -min_saving < cost_ci[0] and cost_ci[1] < min_saving
-    if inside and n >= MIN_TASKS_NO_DIFFERENCE and not ceiling:
+    if inside and n >= MIN_TASKS_NO_DIFFERENCE and not ceiling and not floor:
         return out("no_difference", pass_text, cost_text,
                    f"both inside the smallest effects worth having ({min_gain:.0%} pass, {min_saving:.0%} cost)")
     reasons = [pass_text, cost_text]
+    if floor:
+        reasons.append("both arms fail almost everything: the tasks are too hard or a check is broken")
     if ceiling:
         reasons.append("both arms pass almost everything: these tasks are too easy to show a gain")
     if inside and n < MIN_TASKS_NO_DIFFERENCE:
@@ -190,6 +198,8 @@ _Z = 1.960 + 0.842
 
 def tasks_needed(sd: float, effect: float) -> int:
     """Paired tasks needed to detect `effect` with 80% power, given the sd of per-task differences."""
+    if effect <= 0:
+        raise ValueError("the smallest effect worth having must be above 0")
     return max(MIN_TASKS_NO_DIFFERENCE, math.ceil((_Z * sd / effect) ** 2))
 
 

@@ -130,8 +130,8 @@ def cmd_compare(a):
     sys.exit(EXIT.get(res["decision"]["verdict"], 1))
 
 
-# compare: 0 = better and/or cheaper, 1 = worse or no meaningful difference, 3 = not enough data
-EXIT = {"better": 0, "cheaper": 0, "both": 0, "worse": 1, "no_difference": 1, "inconclusive": 3}
+# compare: 0 = better and/or cheaper, 1 = worse, better but dearer, or no meaningful difference, 3 = not enough data
+EXIT = {"better": 0, "cheaper": 0, "both": 0, "tradeoff": 1, "worse": 1, "no_difference": 1, "inconclusive": 3}
 
 
 def cmd_verify(a):
@@ -373,6 +373,8 @@ def main(argv=None):
     s.set_defaults(f=cmd_pr)
 
     a = p.parse_args(argv)
+    if min(getattr(a, "min_gain", 1), getattr(a, "min_saving", 1)) <= 0:
+        p.error("--min-gain and --min-saving must be above 0")
     a.f(a)
 
 

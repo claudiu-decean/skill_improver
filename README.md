@@ -2,14 +2,14 @@
 
 Skills that teach an agent to **measure every item of a skill**: the tokens it costs and whether it
 met its objective. The agent then **improves the skill**, making it more robust, more successful
-and cheaper, and opens a PR when a significantly better version is found.
+and cheaper, and opens a PR when a clearly better or cheaper version is found.
 
 ```
  real sessions ──hook──▶ live records ─┐
                                         ├─▶ per-item scorecard ─▶ bounded edits ─▶ dev Pareto front
  eval tasks ──claude -p──▶ bench runs ──┘                                             │
                                                               holdout check (once) ◀──┘
-                                                                     │ significant?
+                                                                     │ better or cheaper?
                                                                      ▼
                                                                PR on the skill's repo
 ```
@@ -22,7 +22,7 @@ and cheaper, and opens a PR when a significantly better version is found.
 | [skill-benchmark](skills/skill-benchmark/SKILL.md) | Fixed tasks (dev/holdout) run with `claude -p` under several arms: base, none, candidates |
 | [skill-diagnose](skills/skill-diagnose/SKILL.md) | Scorecard per item, with share of tokens, objective met, lift, errors, plus ranked opportunities, traces and ablation |
 | [skill-optimize](skills/skill-optimize/SKILL.md) | GEPA/SkillOpt-style loop: one bounded edit per candidate, measured on dev, kept on a Pareto front |
-| [skill-improve](skills/skill-improve/SKILL.md) | End to end, holdout check, significance rule, then a PR |
+| [skill-improve](skills/skill-improve/SKILL.md) | End to end, holdout check, verdict, then a PR |
 
 The design sources (Anthropic, OpenAI, GEPA, SkillOpt) are summarized in [docs/research.md](docs/research.md).
 
@@ -73,9 +73,15 @@ smallest effects worth having (default 10 points of pass rate, 10% of cost):
 |---|---:|---|
 | better | 0 | pass-rate gain of at least the minimum, interval above 0, cost up at most 20% |
 | cheaper | 0 | cost per success down by at least the minimum, interval below 0, pass rate not lower |
-| worse | 1 | pass rate clearly lower, or clearly dearer with no gain worth having |
+| better but dearer | 1 | pass rate better, but cost up more than 20%: a person decides |
+| worse | 1 | pass rate clearly lower, clearly dearer with no gain worth having, or the skill loads less often |
 | no meaningful difference | 1 | intervals rule out any effect worth having |
 | not enough data | 3 | anything else; suggests how many new tasks to add |
+
+Tasks that both versions nearly always pass, or nearly always fail, give "not enough data".
+
+Other exit codes: `trigger` 0 pass, 1 fail, 2 too many errors. `verify-tasks` 0 sound, 1 broken or no
+tasks. `bench` 2 when over half the runs errored.
 
 ## Example
 `examples/build-debugging/` is a full run on software_factory's `build-debugging` skill, including

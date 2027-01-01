@@ -60,7 +60,8 @@ metadata:
    --with-skills <pack>`. The file lists prompts that should and should not load the skill.
 8. **Compare:** `skillmeter compare --runs <out> --base none --cand base --split dev`. Cost is in
    dollars. "All k runs pass" is reliability: the chance that k runs in a row succeed.
-   The verdict is better, cheaper, worse, no meaningful difference, or not enough data.
+   The verdict is better, cheaper, better but dearer, worse, no meaningful difference, or not
+   enough data.
 9. **Hand over** the runs directory to skill-diagnose.
 
 ## Rules

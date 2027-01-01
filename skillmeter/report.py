@@ -177,6 +177,7 @@ def _pct(x) -> str:
 
 
 VERDICTS = {"better": "BETTER", "cheaper": "CHEAPER", "both": "BETTER AND CHEAPER", "worse": "WORSE",
+            "tradeoff": "BETTER BUT DEARER",
             "no_difference": "NO MEANINGFUL DIFFERENCE", "inconclusive": "NOT ENOUGH DATA"}
 
 
@@ -206,7 +207,7 @@ def compare_md(runs: list[dict], base: str, cand: str, split: str | None = None,
         s = stats.summarize(ok, cost_key)
         s["errors"] = len(rs) - len(ok)
         sums[a] = s
-        forced = bool(ok) and s.get("loaded_rate") is None
+        forced = s.get("loaded_rate") is None and any(r.get("invoke") == "explicit" and r.get("loaded") for r in ok)
         reliable = f"{_pct(s.get('pass_all_k'))} (k={s.get('k')})"
         lines.append(f"| {a} | {s['runs']} | {s['errors']} | {_pct(s.get('pass_rate'))} | {reliable} | "
                      f"{'forced' if forced else _pct(s.get('loaded_rate'))} | {cost(s.get('mean_cost'))} | "
@@ -214,7 +215,6 @@ def compare_md(runs: list[dict], base: str, cand: str, split: str | None = None,
     b = [r for r in sel if r["arm"] == base and not r.get("error")]
     c = [r for r in sel if r["arm"] == cand and not r.get("error")]
     cmp = stats.compare(b, c, cost_key)
-    # A no-skill arm has no load rate to protect.
     dec = stats.decide(cmp, base_loaded=sums[base].get("loaded_rate"), cand_loaded=sums[cand].get("loaded_rate"), **decide_kw)
     lines += ["", f"## {cand} vs {base} (paired over {cmp.get('tasks', 0)} tasks)", ""]
     if cmp.get("tasks"):
@@ -231,7 +231,10 @@ def compare_md(runs: list[dict], base: str, cand: str, split: str | None = None,
         gain = decide_kw.get("min_gain", 0.10)
         lines.append(f"To detect a {gain:.0%} pass-rate gain at this spread: about "
                      f"{stats.tasks_needed(cmp['pass_diff_sd'], gain)} new tasks.")
-    if sums[cand].get("loaded_rate") is None:
+    counts = {len(v) for rs in (b, c) for v in stats._trials(rs).values()}
+    if len(counts) > 1:
+        lines.append(f"Runs per task differ ({min(counts)} to {max(counts)}, usually errors): reliability uses the smallest k.")
+    if any(r.get("invoke") == "explicit" and r.get("loaded") for r in c):
         lines.append("Loading was forced in these runs: check it with `skillmeter trigger`.")
     return "\n".join(lines) + "\n", {"summaries": sums, "compare": cmp, "decision": dec, "cost": cost_key}
 

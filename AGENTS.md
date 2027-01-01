@@ -17,5 +17,5 @@ Skill pack plus `skillmeter`, a stdlib-only Python CLI that measures skills per 
 
 ## Rules
 - Python ≥ 3.9, stdlib only; no network except `claude` and `gh` subprocesses.
-- Any change to attribution or the significance rule needs a test in `tests/test_skillmeter.py`.
+- Any change to attribution or to the verdict rules needs a test in `tests/test_skillmeter.py`.
 - Skill bodies under 150 lines where possible; descriptions at most 500 chars, no `<` or `>`.

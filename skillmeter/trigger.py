@@ -1,8 +1,8 @@
 """Does the agent load the skill when it should, and leave it alone when it should not?
 
 Measured apart from task success, because a forced load (`bench --invoke explicit`) says nothing
-about it. Prompts come from evals/<skill>.json: `should_trigger` and `should_not_trigger`. Each
-probe stops at the first skill load, so it is much cheaper than a full run. Tools that change
+about it. A load counts even if another skill loaded first. Prompts come from evals/<skill>.json: `should_trigger` and `should_not_trigger`. Each
+probe stops when the skill loads or after a few requests, so it is much cheaper than a full run. Tools that change
 anything are off.
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ def probe(case: dict, arm: str, skill_dir: Path, skill: str, extra: Path | None,
            "--no-session-persistence", "--allowedTools", "Skill,Read,Glob,Grep", "--disallowedTools", BLOCKED]
     if model:
         cmd += ["--model", model]
-    first, error, finished, recs = "", None, False, []
+    loads, error, finished, recs = [], None, False, []
     timed_out = threading.Event()
     try:
         with tempfile.TemporaryFile() as err:
@@ -63,8 +63,8 @@ def probe(case: dict, arm: str, skill_dir: Path, skill: str, extra: Path | None,
                         continue
                     recs.append(rec)
                     events = transcript.parse(recs)
-                    first = next((e.skill for e in events if e.kind == "skill_load"), "")
-                    if first or sum(e.kind == "request" for e in events) > max_requests:
+                    loads = [e.skill for e in events if e.kind == "skill_load"]
+                    if skill in loads or sum(e.kind == "request" for e in events) > max_requests:
                         finished = True
                         break
             finally:
@@ -72,6 +72,7 @@ def probe(case: dict, arm: str, skill_dir: Path, skill: str, extra: Path | None,
                 if proc.poll() is None:
                     bench._kill(proc)
                 proc.wait()
+                proc.stdout.close()
                 bench.LIVE.discard(proc)
             if not finished:
                 err.seek(0)
@@ -80,8 +81,8 @@ def probe(case: dict, arm: str, skill_dir: Path, skill: str, extra: Path | None,
         error = repr(exc)
     finally:
         shutil.rmtree(proj, ignore_errors=True)
-    return {"arm": arm, "prompt": case["prompt"], "should": case["should"], "first_skill": first,
-            "loaded": first == skill, "error": error}
+    return {"arm": arm, "prompt": case["prompt"], "should": case["should"], "first_skill": loads[0] if loads else "",
+            "loaded": skill in loads, "error": error}
 
 
 def summarize(results: list[dict]) -> dict:

@@ -236,6 +236,24 @@ class StatsTest(unittest.TestCase):
         self.assertEqual(d["verdict"], "inconclusive")
         self.assertIn("too easy", " ".join(d["reasons"]))
 
+    def test_gain_over_cost_limit_is_a_tradeoff(self):
+        d = stats.decide(stats.compare(runs("b", [1, 0] * 12, [1000] * 24), runs("c", [1] * 24, [2500] * 24)))
+        self.assertEqual((d["verdict"], d["significant"]), ("tradeoff", False))
+
+    def test_floor_is_inconclusive(self):
+        d = stats.decide(stats.compare(runs("b", [0] * 24, [1000] * 24), runs("c", [0] * 24, [1000] * 24)))
+        self.assertEqual(d["verdict"], "inconclusive")
+        self.assertIn("too hard", " ".join(d["reasons"]))
+
+    def test_no_skill_arm_has_no_load_rate(self):
+        rs = runs("base", [1, 0] * 12, [1000] * 24) + [dict(r, loaded=False) for r in runs("none", [1, 0] * 12, [1000] * 24)]
+        _, res = report.compare_md(rs, "base", "none")
+        self.assertIsNone(res["summaries"]["none"]["loaded_rate"])
+        self.assertEqual(res["decision"]["verdict"], "no_difference")
+
+    def test_effect_must_be_positive(self):
+        self.assertRaises(ValueError, stats.tasks_needed, 0.5, 0)
+
     def test_worse_and_better(self):
         good, bad = [1] * 24, [1, 0, 0, 0] * 6
         cost = [1000] * 24
@@ -294,6 +312,18 @@ class TriggerTest(unittest.TestCase):
         self.assertEqual(trigger.gate(s, None, "b")[0], "pass")
         verdict, reasons = trigger.gate(s, "b", "c")
         self.assertEqual((verdict, len(reasons)), ("fail", 2))
+
+    def test_probe_counts_a_skill_loaded_second(self):
+        tmp = Path(tempfile.mkdtemp())
+        rec = lambda i, name: json.dumps({"type": "assistant", "message": {"id": str(i), "content": [
+            {"type": "tool_use", "id": f"t{i}", "name": "Skill", "input": {"skill": name}}]}})
+        fake = tmp / "claude"
+        fake.write_text("#!/bin/sh\ncat >/dev/null\n" + "".join(f"echo '{l}'\n" for l in (rec(1, "other"), rec(2, "plug:demo-skill"))))
+        fake.chmod(0o755)
+        r = trigger.probe({"prompt": "p", "should": True}, "a", SKILL, "demo-skill", None, claude=str(fake), model=None,
+                          timeout=20, max_requests=4)
+        self.assertEqual((r["loaded"], r["first_skill"], r["error"]), (True, "other", None))
+        shutil.rmtree(tmp)
 
     def test_errors_make_it_invalid(self):
         rows = self.rows("b", [1, 1], [0, 0])
