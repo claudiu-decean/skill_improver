@@ -1,7 +1,7 @@
 # build-debugging improvement run (2027-01-01)
 
 **Outcome: PR opened after a preregistered confirmation run (see the end).** The first holdout
-was not significant. Model: Haiku, explicit invocation, 3 runs per task. Probe cost for the saved runs: $1.73.
+was not significant. Model: Haiku, explicit invocation, 3 runs per task. Probe cost: $1.73 before the confirmation run, about $0.41 for it.
 
 ## Candidate c1 (candidate-c1.patch)
 Step 6 now requires a new assertion for a missed input, even when a test already failed.
