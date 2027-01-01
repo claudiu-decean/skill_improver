@@ -1,7 +1,7 @@
 # build-debugging improvement run (2027-01-01)
 
-**Outcome: no PR.** Candidate c1 looks better but did not meet the significance rule on holdout.
-Model: Haiku, explicit invocation, 3 runs per task. Probe cost for the saved runs: $1.73.
+**Outcome: PR opened after a preregistered confirmation run (see the end).** The first holdout
+was not significant. Model: Haiku, explicit invocation, 3 runs per task. Probe cost for the saved runs: $1.73.
 
 ## Candidate c1 (candidate-c1.patch)
 Step 6 now requires a new assertion for a missed input, even when a test already failed.
@@ -57,3 +57,19 @@ Finalist: c1. Holdout run once.
 - Per-step "objective met" figures use weak trace regexes; do not rely on them for steps 1, 3-5.
 - The first baseline was discarded: its checks rejected valid solutions.
 - The skill alone was not shown to lower cost per success against no skill (+8%, CI -13%..+24%).
+
+## Confirmation (preregistered, 12 new tasks): significant
+| Arm | Runs | Errors | Pass rate | Loaded | Tokens/run | Cost/success | $/run | Pass noise sd |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| base | 36 | 0 | 72% | 100% | 14,053 | 19,458 | 0.0057 | 0.12 |
+| final | 36 | 0 | 100% | 100% | 14,229 | 14,229 | 0.0057 | 0.00 |
+
+## final vs base (paired over 12 tasks)
+
+- Pass rate: +0.28 (95% CI +0.08..+0.50)
+- Tokens per run: +176 (1%), CI -33..+392
+- Cost per success: -26.9% (CI -49.1%..-7.6%)
+
+**Decision: SIGNIFICANT (both)** — cost per success -26.9% (CI -49.1%..-7.6%), pass +0.28; pass rate +0.28 (CI +0.08..+0.50)
+
+PR: https://github.com/claudiu-decean/software_factory/pull/32
