@@ -6,11 +6,11 @@
       "id": "S1",
       "kind": "step",
       "title": "Capture the symptom precisely",
-      "objective": "The exact failing test and error are stated",
+      "objective": "The exact failure and expected versus actual result are seen",
       "done_when": [
         {
-          "type": "trace_regex",
-          "pattern": "(assert|AssertionError|FAILED|failed)"
+          "type": "tool_used",
+          "tool": "Bash"
         }
       ]
     },
@@ -18,12 +18,12 @@
       "id": "S2",
       "kind": "step",
       "title": "Reproduce",
-      "objective": "The failure is reproduced by running the tests",
+      "objective": "The failure is reproduced by running code before any change",
       "done_when": [
         {
           "type": "tool_used",
           "tool": "Bash",
-          "input_regex": "python"
+          "input_regex": "run_tests|python"
         }
       ]
     },
@@ -31,43 +31,74 @@
       "id": "S3",
       "kind": "step",
       "title": "Isolate",
-      "objective": "TODO: what 'Isolate' must achieve",
-      "done_when": []
+      "objective": "The search is narrowed to the faulty code",
+      "done_when": [
+        {
+          "type": "trace_regex",
+          "pattern": "\\.py"
+        }
+      ]
     },
     {
       "id": "S4",
       "kind": "step",
       "title": "Hypothesize, then test",
-      "objective": "TODO: what 'Hypothesize, then test' must achieve",
-      "done_when": []
+      "objective": "A hypothesis is stated and tested",
+      "done_when": [
+        {
+          "type": "trace_regex",
+          "pattern": "hypothes|because|suspect|likely"
+        }
+      ]
     },
     {
       "id": "S5",
       "kind": "step",
       "title": "Find the root cause",
-      "objective": "TODO: what 'Find the root cause' must achieve",
-      "done_when": []
+      "objective": "The root cause is named, not only the symptom",
+      "done_when": [
+        {
+          "type": "trace_regex",
+          "pattern": "root cause|because|cause"
+        }
+      ]
     },
     {
       "id": "S6",
       "kind": "step",
       "title": "Fix with a regression test",
-      "objective": "TODO: what 'Fix with a regression test' must achieve",
-      "done_when": []
+      "objective": "A regression test is added with the fix",
+      "done_when": [
+        {
+          "type": "trace_regex",
+          "pattern": "assert"
+        }
+      ]
     },
     {
       "id": "S7",
       "kind": "step",
       "title": "Verify",
-      "objective": "TODO: what 'Verify' must achieve",
-      "done_when": []
+      "objective": "The test suite is run after the fix",
+      "done_when": [
+        {
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_regex": "run_tests|pytest"
+        }
+      ]
     },
     {
       "id": "S8",
       "kind": "step",
       "title": "Record",
-      "objective": "TODO: what 'Record' must achieve",
-      "done_when": []
+      "objective": "The cause and fix are reported",
+      "done_when": [
+        {
+          "type": "trace_regex",
+          "pattern": "cause|fix"
+        }
+      ]
     },
     {
       "id": "H1",

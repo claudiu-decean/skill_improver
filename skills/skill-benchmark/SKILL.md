@@ -22,9 +22,13 @@ metadata:
 1. **Write tasks** in `<repo>/evals/<skill>/tasks.json` from
    [templates/tasks.json](templates/tasks.json). Format and advice: [references/tasks.md](references/tasks.md).
    - 10–20 tasks from real requests: easy, typical, and the edge cases the skill exists for.
-   - Split before running anything: about 70% `dev`, 30% `holdout`. Once any run has seen
+   - Split before running anything: about 60–70% `dev`, and at least 5 `holdout` tasks (the
+     comparison refuses to decide on fewer). Once any run has seen
      the holdout split, it is locked. Optimization never reads holdout traces or scores.
-   - Each task gets 1–3 checks on the outcome, with deterministic checks first.
+   - Each task gets 1–3 checks on the outcome, with deterministic checks first. Every behavior a
+     hidden check demands must follow from the prompt.
+   - After the first run, read a failing trace per failing check before trusting the numbers:
+     a check that rejects a valid solution is a bug in the eval.
 2. **Estimate cost first.** Probes = tasks × arms × runs. Each probe is a full agent run, so tell
    the user the count, set `--max-budget-usd` per probe, and start with `--runs 1` on 2 tasks
    (`--task a,b`) to catch broken fixtures before the full run.

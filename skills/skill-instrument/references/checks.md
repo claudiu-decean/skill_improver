@@ -35,6 +35,8 @@ Regexes are Python, case-insensitive, multiline. Tool inputs appear in the trace
 ```
 
 ## Writing good checks
+- Live and bench trace checks see assistant text and tool *inputs*, not tool results. A check like
+  "the error appears" cannot be a `trace_regex`.
 - Check the *outcome* the step exists for, not its wording. If the model can satisfy the
   check without achieving the objective, the optimizer will find that shortcut.
 - A check that passes in 100% of runs of every arm tells nothing. Keep it only as a guardrail.

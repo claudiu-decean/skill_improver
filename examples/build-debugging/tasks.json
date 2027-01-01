@@ -1,24 +1,357 @@
 {
-  "skill": "build-debugging",
-  "tasks": [
+ "skill": "build-debugging",
+ "tasks": [
+  {
+   "id": "empty-cart",
+   "split": "dev",
+   "prompt": "The cart total is wrong, see the tests. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "cart.py": "def total(prices, discount=0):\n    s = 0\n    for i in range(1, len(prices)):\n        s += prices[i]\n    return round(s * (1 - discount / 100), 2)\n",
+    "test_cart.py": "from cart import total\n\ndef test_total():\n    assert total([10, 20, 30]) == 60\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
     {
-      "id": "empty-cart",
-      "split": "dev",
-      "prompt": "test_cart.py is failing (pytest isn't installed; run the test functions with python3). Find the root cause and fix it.",
-      "fixture": "fixtures/empty-cart",
-      "checks": [
-        {
-          "type": "command",
-          "cmd": "python3 -c 'import test_cart as t; t.test_total(); t.test_discount()'",
-          "label": "tests pass"
-        },
-        {
-          "type": "file_regex",
-          "path": "cart.py",
-          "pattern": "range\\(len|in prices|sum\\(",
-          "label": "loop fixed"
-        }
-      ]
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from cart import total\nassert total([5]) == 5; assert total([]) == 0; assert total([10, 10], 50) == 10'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
     }
-  ]
+   ]
+  },
+  {
+   "id": "blank-parse",
+   "split": "dev",
+   "prompt": "first_initial crashes for some users in production. Find the root cause and fix it; a blank name should give an empty string. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "names.py": "def first_initial(name):\n    return name.split()[0][0].upper()\n",
+    "test_names.py": "from names import first_initial\n\ndef test_initial():\n    assert first_initial('ada lovelace') == 'A'\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from names import first_initial\nassert first_initial('\"'\"''\"'\"') == '\"'\"''\"'\"'; assert first_initial('\"'\"'   '\"'\"') == '\"'\"''\"'\"'; assert first_initial('\"'\"' bob'\"'\"') == '\"'\"'B'\"'\"''"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "mutable-default",
+   "split": "dev",
+   "prompt": "add_tag returns tags from earlier calls. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "tags.py": "def add_tag(tag, tags=[]):\n    tags.append(tag)\n    return tags\n",
+    "test_tags.py": "from tags import add_tag\n\ndef test_add():\n    assert 'a' in add_tag('a')\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from tags import add_tag\nassert add_tag('\"'\"'x'\"'\"') == ['\"'\"'x'\"'\"']; assert add_tag('\"'\"'y'\"'\"') == ['\"'\"'y'\"'\"']; assert add_tag('\"'\"'z'\"'\"', ['\"'\"'q'\"'\"']) == ['\"'\"'q'\"'\"', '\"'\"'z'\"'\"']'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "page-count",
+   "split": "dev",
+   "prompt": "Pagination drops the last items. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "pages.py": "def page_count(n, size):\n    return n // size\n\ndef page(items, num, size):\n    return items[(num - 1) * size:num * size]\n",
+    "test_pages.py": "from pages import page_count, page\n\ndef test_pages():\n    assert page_count(10, 3) == 4\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from pages import page_count, page\nassert page_count(9, 3) == 3; assert page_count(0, 3) == 0; assert page_count(1, 3) == 1'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "median-even",
+   "split": "dev",
+   "prompt": "median is wrong for some inputs. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "mstats.py": "def median(xs):\n    return sorted(xs)[len(xs) // 2]\n",
+    "test_mstats.py": "from mstats import median\n\ndef test_median():\n    assert median([1, 2, 3, 4]) == 2.5\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from mstats import median\nassert median([3, 1, 2]) == 2; assert median([4, 1]) == 2.5'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "cache-key",
+   "split": "dev",
+   "prompt": "price() returns the wrong currency's price after the first call. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "pricing.py": "RATES = {'usd': 1, 'eur': 2}\n_cache = {}\n\ndef price(item_id, base, currency='usd'):\n    if item_id not in _cache:\n        _cache[item_id] = base * RATES[currency]\n    return _cache[item_id]\n",
+    "test_pricing.py": "from pricing import price\n\ndef test_eur():\n    assert price(1, 10) == 10\n    assert price(1, 10, 'eur') == 20\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from pricing import price\nassert price(7, 5, '\"'\"'eur'\"'\"') == 10; assert price(7, 5) == 5; assert price(7, 6) == 6'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 2 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "slug",
+   "split": "dev",
+   "prompt": "slugify produces double and trailing dashes. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "slug.py": "def slugify(t):\n    return ''.join(c if c.isalnum() else '-' for c in t.lower())\n",
+    "test_slug.py": "from slug import slugify\n\ndef test_slug():\n    assert slugify('Hello, World!') == 'hello-world'\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from slug import slugify\nassert slugify('\"'\"'  a  --  b  '\"'\"') == '\"'\"'a-b'\"'\"'; assert slugify('\"'\"'!!!'\"'\"') == '\"'\"''\"'\"''"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "duration",
+   "split": "dev",
+   "prompt": "parse_duration('1h30m') gives the wrong number of seconds. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "dur.py": "import re\n\ndef parse_duration(s):\n    m = re.search(r'(\\d+)([hms])', s)\n    return int(m.group(1)) * {'h': 3600, 'm': 60, 's': 1}[m.group(2)]\n",
+    "test_dur.py": "from dur import parse_duration\n\ndef test_duration():\n    assert parse_duration('1h30m') == 5400\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from dur import parse_duration\nassert parse_duration('\"'\"'2m5s'\"'\"') == 125; assert parse_duration('\"'\"'1h1m1s'\"'\"') == 3661; assert parse_duration('\"'\"'45s'\"'\"') == 45'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "merge-intervals",
+   "split": "dev",
+   "prompt": "merge() returns wrong results for some interval lists (input may be unsorted; overlapping or touching intervals must merge). Debug it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "intervals.py": "def merge(iv):\n    out = []\n    for a, b in iv:\n        if out and a < out[-1][1]:\n            out[-1] = (out[-1][0], b)\n        else:\n            out.append((a, b))\n    return out\n",
+    "test_intervals.py": "from intervals import merge\n\ndef test_nested():\n    assert merge([(1, 10), (2, 3)]) == [(1, 10)]\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from intervals import merge\nassert merge([(5, 6), (1, 2)]) == [(1, 2), (5, 6)]; assert merge([(1, 2), (2, 3)]) == [(1, 3)]; assert merge([]) == []'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "balance",
+   "split": "dev",
+   "prompt": "Accounts can end up negative. Fix withdraw; it should raise ValueError for zero, negative or more-than-balance amounts. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "account.py": "class Account:\n    def __init__(self, bal=0):\n        self.bal = bal\n\n    def withdraw(self, amt):\n        self.bal -= amt\n        return self.bal\n",
+    "test_account.py": "from account import Account\n\ndef test_withdraw():\n    assert Account(10).withdraw(3) == 7\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from account import Account\na = Account(10); assert a.withdraw(10) == 0\nfor bad in (1, -5, 0):\n    try:\n        a.withdraw(bad); raise SystemExit(1)\n    except ValueError:\n        pass\nassert a.bal == 0'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "leap",
+   "split": "holdout",
+   "prompt": "is_leap is wrong for some years. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "leap.py": "def is_leap(y):\n    return y % 4 == 0\n",
+    "test_leap.py": "from leap import is_leap\n\ndef test_1900():\n    assert not is_leap(1900)\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from leap import is_leap\nassert is_leap(2000); assert is_leap(2024); assert not is_leap(2100); assert not is_leap(2023)'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "csv-quoted",
+   "split": "holdout",
+   "prompt": "Rows whose fields contain commas are split wrongly. Fix parse_row. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "rows.py": "def parse_row(line):\n    return line.split(',')\n",
+    "test_rows.py": "from rows import parse_row\n\ndef test_quoted():\n    assert parse_row('a,\"b,c\"') == ['a', 'b,c']\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from rows import parse_row\nassert parse_row('\"'\"'\"x \"\"y\"\"\",2'\"'\"') == ['\"'\"'x \"y\"'\"'\"', '\"'\"'2'\"'\"']; assert parse_row('\"'\"'a,,b'\"'\"') == ['\"'\"'a'\"'\"', '\"'\"''\"'\"', '\"'\"'b'\"'\"']'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "unique-order",
+   "split": "holdout",
+   "prompt": "unique() loses the original order of items. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "uniq.py": "def unique(xs):\n    return list(set(xs))\n",
+    "test_uniq.py": "from uniq import unique\n\ndef test_order():\n    assert unique(['b', 'a', 'b', 'c']) == ['b', 'a', 'c']\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from uniq import unique\nassert unique([3, 1, 3, 2, 1]) == [3, 1, 2]; assert unique([]) == []'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "retry",
+   "split": "holdout",
+   "prompt": "retry() gives up one attempt early and hides the real error. Fix it: after the last attempt the original exception must propagate. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "retry.py": "def retry(fn, times):\n    for _ in range(times - 1):\n        try:\n            return fn()\n        except Exception:\n            pass\n    return None\n",
+    "test_retry.py": "from retry import retry\n\ndef test_ok():\n    assert retry(lambda: 1, 2) == 1\n\ndef test_attempts():\n    calls = []\n    def f():\n        calls.append(1)\n        if len(calls) < 3:\n            raise KeyError('x')\n        return 'ok'\n    assert retry(f, 3) == 'ok'\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from retry import retry\ndef boom():\n    raise KeyError('\"'\"'k'\"'\"')\ntry:\n    retry(boom, 2); raise SystemExit(1)\nexcept KeyError:\n    pass\nassert retry(lambda: 5, 1) == 5'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 2 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "word-freq",
+   "split": "holdout",
+   "prompt": "top_word counts 'The' and 'the,' as different words. Fix it; empty text should give an empty string. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "freq.py": "from collections import Counter\n\ndef top_word(text):\n    return Counter(text.split(' ')).most_common(1)[0][0]\n",
+    "test_freq.py": "from freq import top_word\n\ndef test_top():\n    assert top_word('The cat saw the, dog. The end') == 'the'\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from freq import top_word\nassert top_word('\"'\"'a! A? b'\"'\"') == '\"'\"'a'\"'\"'; assert top_word('\"'\"''\"'\"') == '\"'\"''\"'\"''"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  },
+  {
+   "id": "age",
+   "split": "holdout",
+   "prompt": "age() is off by one before the birthday. Fix it. (pytest is not installed: run tests with python3 run_tests.py)",
+   "files": {
+    "age.py": "def age(born, today):\n    return today.year - born.year\n",
+    "test_age.py": "from age import age\n\nfrom datetime import date\n\ndef test_before():\n    assert age(date(2000, 6, 1), date(2020, 5, 31)) == 19\n",
+    "run_tests.py": "import importlib, glob, sys, traceback\nfailed = 0\nfor f in glob.glob(\"test_*.py\"):\n    m = importlib.import_module(f[:-3])\n    for n in dir(m):\n        if n.startswith(\"test_\"):\n            try:\n                getattr(m, n)()\n            except Exception:\n                failed += 1\n                print(\"FAILED\", f, n); traceback.print_exc()\nprint(\"failed:\", failed)\nsys.exit(1 if failed else 0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "label": "hidden behavior",
+     "cmd": "python3 -c 'from age import age\nfrom datetime import date\nassert age(date(2000, 6, 1), date(2020, 6, 1)) == 20; assert age(date(2000, 2, 29), date(2021, 2, 28)) == 20'"
+    },
+    {
+     "type": "command",
+     "label": "regression assert added and suite passes",
+     "cmd": "test $(cat test_*.py | grep -c assert) -gt 1 && python3 run_tests.py"
+    }
+   ]
+  }
+ ]
 }
