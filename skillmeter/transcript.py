@@ -5,6 +5,9 @@ Why deduplication matters: Claude Code writes one record per content block, and 
 API request repeats that request's full `usage`. Summing raw records counts a request 2-10 times.
 We keep one usage per request (key: `requestId`, else `message.id`), taking the largest output count
 seen, because early streaming records can carry placeholder values.
+
+In stream-json output EVERY assistant record carries a placeholder output count. The final usage only
+arrives in `message_delta` stream events, so run `claude -p` with `--include-partial-messages`.
 """
 from __future__ import annotations
 
@@ -89,11 +92,24 @@ def parse(records: Iterable[dict], include_sidechains: bool = False) -> list[Eve
     events: list[Event] = []
     by_request: dict[str, Event] = {}
     seen_tool_ids: set[str] = set()
+    by_message: dict[str, Event] = {}
+    open_message = ""  # id of the main-loop message now streaming
 
     for rec in records:
         rtype = rec.get("type")
-        side = bool(rec.get("isSidechain"))
+        side = bool(rec.get("isSidechain") or rec.get("parent_tool_use_id"))
         if side and not include_sidechains:
+            continue
+
+        if rtype == "stream_event":
+            inner = rec.get("event") or {}
+            if inner.get("type") == "message_start":
+                open_message = (inner.get("message") or {}).get("id", "")
+            elif inner.get("type") == "message_delta":
+                ev, final = by_message.get(open_message), inner.get("usage") or {}
+                if ev is not None:
+                    ev.usage = {k: int(final[k] if final.get(k) is not None else ev.usage.get(k, 0))
+                                for k in USAGE_KEYS}
             continue
 
         if rtype == "assistant":
@@ -105,6 +121,7 @@ def parse(records: Iterable[dict], include_sidechains: bool = False) -> list[Eve
                            meta={"model": msg.get("model", ""), "request": key})
                 by_request[key] = ev
                 events.append(ev)
+            by_message[msg.get("id", "")] = ev
             usage = msg.get("usage") or {}
             # Keep the most complete usage seen for this request (streaming placeholders are smaller).
             if int(usage.get("output_tokens") or 0) >= int(ev.usage.get("output_tokens") or 0):

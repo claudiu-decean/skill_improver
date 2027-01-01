@@ -114,7 +114,8 @@ def probe(arm: str, arm_skill: Path | None, skill_name: str, task: dict, rep: in
           instrument: bool, item_spec: list[dict], judge_cmd: list[str] | None, budget: float | None,
           keep: bool, invoke: str = "task") -> dict:
     proj = make_project(task, tasks_dir, arm_skill, skill_name, extra_skills, instrument)
-    cmd = [claude, "-p", "--output-format", "stream-json", "--verbose", "--setting-sources", "project",
+    cmd = [claude, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+           "--setting-sources", "project",
            "--no-session-persistence", "--allowedTools", tools, "--disallowedTools", DEFAULT_DISALLOWED]
     if model:
         cmd += ["--model", model]
@@ -140,6 +141,9 @@ def probe(arm: str, arm_skill: Path | None, skill_name: str, task: dict, rep: in
         full_trace = "\n".join(e.text + "\n".join(f"[{t['name']}] " + json.dumps(t["input"])[:2000] for t in e.tools)
                                for e in events if e.kind == "request")
         total_marginal = transcript.marginal(usage)
+        # The final result is the ground truth: flag a run whose per-request sum disagrees with it.
+        reported = (result.meta.get("usage") or {}) if result else {}
+        mismatch = bool(reported) and abs(transcript.marginal(reported) - total_marginal) > 0.02 * total_marginal
         g = grade.grade(task["checks"], answer=answer, trace=full_trace, workdir=proj, loaded=loaded,
                         marginal_tokens=total_marginal, judge_cmd=judge_cmd)
         item_grades = grade.grade_items(item_spec, texts, seg, answer=answer, workdir=proj,
@@ -147,7 +151,7 @@ def probe(arm: str, arm_skill: Path | None, skill_name: str, task: dict, rep: in
         return {
             "arm": arm, "task": task["id"], "split": task["split"], "rep": rep, "error": error, "invoke": mode,
             "pass": g["pass"] if not error else None, "checks": g["checks"], "loaded": loaded,
-            "usage": usage, "marginal": total_marginal, "cache_read": usage["cache_read_input_tokens"],
+            "usage": usage, "marginal": total_marginal, "usage_mismatch": mismatch, "cache_read": usage["cache_read_input_tokens"],
             "usd": (result.meta.get("total_cost_usd") if result else None),
             "turns": (result.meta.get("num_turns") if result else None), "seconds": round(secs, 1),
             "segment": seg, "item_grades": item_grades, "stream": str(stream.relative_to(out_dir)),
@@ -202,6 +206,10 @@ def run(tasks_path: Path, arms: dict[str, Path | None], out_dir: Path, *, split:
             for p in list(LIVE):
                 _kill(p)
             raise
+    bad = sum(1 for r in results if r.get("usage_mismatch"))
+    if bad:
+        log(f"WARNING: {bad} runs have per-request tokens that disagree with the final result; "
+            "token numbers are unreliable")
     return results
 
 

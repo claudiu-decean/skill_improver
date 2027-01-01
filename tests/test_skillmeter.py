@@ -43,6 +43,20 @@ class TranscriptTest(unittest.TestCase):
         self.assertAlmostEqual(res.meta["total_cost_usd"], 0.0123)
 
 
+class StreamUsageTest(unittest.TestCase):
+    def test_message_delta_replaces_placeholder(self):
+        start = {"input_tokens": 2, "cache_creation_input_tokens": 100, "output_tokens": 4}
+        recs = [
+            {"type": "stream_event", "event": {"type": "message_start", "message": {"id": "m1", "usage": start}}},
+            {"type": "assistant", "message": {"id": "m1", "content": [{"type": "text", "text": "hi"}], "usage": start}},
+            # a subagent message must not steal or add usage
+            {"type": "stream_event", "parent_tool_use_id": "t", "event": {"type": "message_start", "message": {"id": "sub"}}},
+            {"type": "stream_event", "event": {"type": "message_delta", "usage": dict(start, output_tokens=149)}},
+        ]
+        u = transcript.session_usage(transcript.parse(recs))
+        self.assertEqual((u["output_tokens"], u["cache_creation_input_tokens"]), (149, 100))
+
+
 class SegmentTest(unittest.TestCase):
     def setUp(self):
         self.rec = segment.segment(transcript.parse_file(FIX / "session.jsonl"), "demo-skill", SPEC)[0]
