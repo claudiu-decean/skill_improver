@@ -20,6 +20,9 @@
 - **Outcome, process, efficiency** (from OpenAI's skill-eval guidance): check the result first,
   then the key process points (was a regression test written?), and put token budgets in
   `max_tokens` checks only when cost is a hard requirement.
+- **Not circular.** A check must measure the goal, not whether the edit's wording was followed.
+  Counting added asserts rewards "add an assert"; mutation testing (do the agent's tests catch
+  wrong fixes?) measures test strength. See `examples/build-debugging/make_mutation.py`.
 - **Cheap to check.** Prefer `command` checks with the repo's own tests. Rubrics cost a judge call
   and add noise.
 - **Stable.** No network, no wall-clock dependence, pinned dependencies in fixtures.
